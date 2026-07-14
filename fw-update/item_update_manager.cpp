@@ -78,7 +78,7 @@ bool ItemUpdateManager::processPackage()
     {
         error("Failed to associate package to device");
         events::generateUpdateNotApplicable(firmwareInventoryPath,
-                                            parser->pkgVersion);
+                                            parser->packageVersionString);
         return failInvalidPackage();
     }
 
@@ -92,8 +92,9 @@ bool ItemUpdateManager::processPackage()
     deviceUpdater = std::make_unique<DeviceUpdater>(
         eid, *packageDataStream, fwDeviceIDRecords[*deviceIdRecordOffset],
         compImageInfos, componentInfo, MAXIMUM_TRANSFER_SIZE, this,
-        parser->pkgVersion, firmwareInventoryPath);
-    events::generateTargetDetermined(firmwareInventoryPath, parser->pkgVersion);
+        parser->packageVersionString, firmwareInventoryPath);
+    events::generateTargetDetermined(firmwareInventoryPath,
+                                     parser->packageVersionString);
     inProgressActivation->activation(software::Activation::Activations::Ready);
     if (!preConditionPath.empty())
     {
@@ -257,7 +258,8 @@ void ItemUpdateManager::completeUpdate(bool status)
     if (status)
     {
         events::generateUpdateSuccessful(
-            firmwareInventoryPath, parser ? parser->pkgVersion : std::string{});
+            firmwareInventoryPath,
+            parser ? parser->packageVersionString : std::string{});
     }
     inProgressActivation->activation(
         status ? software::Activation::Activations::Active

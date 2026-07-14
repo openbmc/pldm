@@ -50,7 +50,7 @@ int UpdateManager::processPackage(const std::filesystem::path& packageFilePath)
         {
             error(
                 "Activation of PLDM fw update package for version '{VERSION}' already in progress.",
-                "VERSION", parser->pkgVersion);
+                "VERSION", parser->packageVersionString);
             std::filesystem::remove(packageFilePath);
             return -1;
         }
