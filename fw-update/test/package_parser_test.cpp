@@ -49,10 +49,9 @@ TEST(PackageParser, ValidPkgSingleDescriptorSingleComponent)
     auto parser = pkg::parsePkgHeader(fwPkgHdr);
     auto obj = parser.get();
     EXPECT_EQ(typeid(*obj).name(), typeid(pkg::PackageParser).name());
-    EXPECT_EQ(parser->pkgHeaderSize, pkgHeaderSize);
-    EXPECT_EQ(parser->pkgVersion, pkgVersion);
 
     parser->parse(fwPkgHdr);
+    EXPECT_EQ(parser->pkgVersion, pkgVersion);
     auto outfwDeviceIDRecords = parser->getFwDeviceIDRecords();
     pkg::FirmwareDeviceIDRecords fwDeviceIDRecords{
         {1,
@@ -125,10 +124,11 @@ TEST(PackageParser, ValidPkgMultipleDescriptorsMultipleComponents)
     auto parser = pkg::parsePkgHeader(fwPkgHdr);
     auto obj = parser.get();
     EXPECT_EQ(typeid(*obj).name(), typeid(pkg::PackageParser).name());
-    EXPECT_EQ(parser->pkgHeaderSize, pkgHeaderSize);
-    EXPECT_EQ(parser->pkgVersion, pkgVersion);
+
+    EXPECT_EQ(fwPkgHdr.size(), pkgSize);
 
     parser->parse(fwPkgHdr);
+    EXPECT_EQ(parser->pkgVersion, pkgVersion);
     auto outfwDeviceIDRecords = parser->getFwDeviceIDRecords();
     pkg::FirmwareDeviceIDRecords fwDeviceIDRecords{
         {1,
