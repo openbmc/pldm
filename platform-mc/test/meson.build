@@ -25,6 +25,7 @@ platform_mc_test_lib = static_library(
         '../dbus_to_terminus_effecters.cpp',
         '../entity.cpp',
         '../entity_manager.cpp',
+        '../state_sensor.cpp',
         '../state_set.cpp',
         '../../requester/mctp_endpoint_discovery.cpp',
     ],
