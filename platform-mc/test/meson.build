@@ -23,6 +23,8 @@ platform_mc_test_lib = static_library(
         '../effecters/numeric/power_cap_dbus_intf.cpp',
         '../event_manager.cpp',
         '../dbus_to_terminus_effecters.cpp',
+        '../entity.cpp',
+        '../entity_manager.cpp',
         '../../requester/mctp_endpoint_discovery.cpp',
     ],
     implicit_include_directories: false,

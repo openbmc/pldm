@@ -294,6 +294,8 @@ executable(
     'platform-mc/event_manager.cpp',
     'platform-mc/dbus_to_terminus_effecters.cpp',
     'platform-mc/effecters/numeric/power_cap_dbus_intf.cpp',
+    'platform-mc/entity.cpp',
+    'platform-mc/entity_manager.cpp',
     oem_files,
     'requester/mctp_endpoint_discovery.cpp',
     implicit_include_directories: false,
