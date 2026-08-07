@@ -7,8 +7,11 @@
 
 #include <common/utils.hpp>
 
+#include <cstddef>
+#include <cstdlib>
 #include <memory>
 #include <ranges>
+#include <utility>
 
 namespace pldm
 {
@@ -19,7 +22,7 @@ Terminus::Terminus(pldm_tid_t tid, uint64_t supportedTypes,
                    sdeventplus::Event& event) :
     initialized(false), maxBufferSize(PLDM_PLATFORM_EVENT_MSG_MAX_BUFFER_SIZE),
     synchronyConfigurationSupported(0), tid(tid),
-    supportedTypes(supportedTypes), event(event)
+    supportedTypes(supportedTypes), entityManager(tid), event(event)
 {}
 
 bool Terminus::doesSupportType(uint8_t type)
@@ -60,50 +63,28 @@ bool Terminus::doesSupportCommand(uint8_t type, uint8_t command)
 
 std::optional<std::string_view> Terminus::findTerminusName()
 {
-    auto it = std::find_if(
-        entityAuxiliaryNamesTbl.begin(), entityAuxiliaryNamesTbl.end(),
-        [](const std::shared_ptr<EntityAuxiliaryNames>& entityAuxiliaryNames) {
-            const auto& [key, entityNames] = *entityAuxiliaryNames;
-            /**
-             * There is only one Overall system container entity in one
-             * terminus. The entity auxiliary name PDR of that terminus with the
-             * that type of containerID will include terminus name.
-             */
-            return (
-                entityAuxiliaryNames &&
-                key.containerId == PLDM_PLATFORM_ENTITY_SYSTEM_CONTAINER_ID &&
-                entityNames.size());
-        });
-
-    if (it != entityAuxiliaryNamesTbl.end())
+    if (const auto* entry = entityManager.getTerminusAuxiliaryNames())
     {
-        const auto& [key, entityNames] = **it;
-        if (!entityNames.size())
-        {
-            return std::nullopt;
-        }
-        return entityNames[0].second;
+        return std::get<AuxiliaryNames>(*entry).front().second;
     }
-
     return std::nullopt;
+}
+
+std::optional<EntityKey> Terminus::findTerminusEntityKey()
+{
+    if (const auto* entry = entityManager.getTerminusAuxiliaryNames())
+    {
+        return std::get<EntityKey>(*entry);
+    }
+    return entityManager.findRootContainer();
 }
 
 uint16_t Terminus::findTerminusEntityType()
 {
-    auto it = std::find_if(
-        entityAuxiliaryNamesTbl.begin(), entityAuxiliaryNamesTbl.end(),
-        [](const std::shared_ptr<EntityAuxiliaryNames>& entityAuxiliaryNames) {
-            const auto& [key, entityNames] = *entityAuxiliaryNames;
-            return (
-                entityAuxiliaryNames &&
-                key.containerId == PLDM_PLATFORM_ENTITY_SYSTEM_CONTAINER_ID &&
-                entityNames.size());
-        });
-
-    if (it != entityAuxiliaryNamesTbl.end())
+    auto key = findTerminusEntityKey();
+    if (key)
     {
-        const auto& [key, entityNames] = **it;
-        return key.type;
+        return key->type;
     }
 
     return 0;
@@ -111,23 +92,10 @@ uint16_t Terminus::findTerminusEntityType()
 
 EntityInstance Terminus::findTerminusEntityInstanceIdx()
 {
-    auto it = std::find_if(
-        entityAuxiliaryNamesTbl.begin(), entityAuxiliaryNamesTbl.end(),
-        [](const std::shared_ptr<EntityAuxiliaryNames>& entityAuxiliaryNames) {
-            // entityAuxiliaryNames is guaranteed to be non null by
-            // parseTerminusPDRs()
-            const auto& [key, entityNames] = *entityAuxiliaryNames;
-            return (
-                key.containerId == PLDM_PLATFORM_ENTITY_SYSTEM_CONTAINER_ID &&
-                entityNames.size());
-        });
-
-    if (it != entityAuxiliaryNamesTbl.end())
+    if (const auto* entry = entityManager.getTerminusAuxiliaryNames())
     {
-        const auto& [key, entityNames] = **it;
-        return key.instanceIdx;
+        return std::get<EntityKey>(*entry).instanceIdx;
     }
-
     return 0;
 }
 
@@ -144,11 +112,16 @@ bool Terminus::createInventoryPath(std::string tName, uint16_t entityType)
         return false;
     }
 
-    inventoryPath = "/xyz/openbmc_project/inventory/system/board/" + tName;
+    inventoryPath = inventoryPathBase + tName;
     try
     {
-        inventoryItemInft = pldm::dbus_api::createPldmEntity(
-            utils::DBusHandler::getBus(), inventoryPath, entityType);
+        auto& bus = utils::DBusHandler::getBus();
+        inventoryItemInft =
+            pldm::dbus_api::createPldmEntity(bus, inventoryPath, entityType);
+        terminusItemIntf =
+            std::make_unique<InventoryItemIntf>(bus, inventoryPath.c_str());
+        terminusItemIntf->prettyName(tName);
+        terminusItemIntf->present(true);
         return true;
     }
     catch (const sdbusplus::exception_t& e)
@@ -231,7 +204,21 @@ void Terminus::parseTerminusPDRs()
                         static_cast<uint32_t>(pdrHdr->record_handle));
                     continue;
                 }
-                entityAuxiliaryNamesTbl.emplace_back(std::move(entityNames));
+                entityManager.addAuxiliaryNames(std::move(entityNames));
+                break;
+            }
+            case PLDM_PDR_ENTITY_ASSOCIATION:
+            {
+                auto association = parseEntityAssociationPDR(pdr);
+                if (!association)
+                {
+                    lg2::error(
+                        "Failed to parse PDR with type {TYPE} handle {HANDLE}",
+                        "TYPE", pdrHdr->type, "HANDLE",
+                        static_cast<uint32_t>(pdrHdr->record_handle));
+                    continue;
+                }
+                entityManager.addAssociation(std::move(*association));
                 break;
             }
             default:
@@ -275,7 +262,69 @@ void Terminus::parseTerminusPDRs()
                   tid, "PATH", inventoryPath);
     }
 
+    entityManager.createEntities(findTerminusEntityKey(), terminusName,
+                                 inventoryPath);
+
     addNextSensorFromPDRs();
+}
+
+std::optional<EntityAssociation> Terminus::parseEntityAssociationPDR(
+    const std::vector<uint8_t>& pdrData)
+{
+    if (pdrData.size() > UINT16_MAX ||
+        pdrData.size() <
+            sizeof(pldm_pdr_hdr) +
+                offsetof(pldm_pdr_entity_association, association_type) +
+                sizeof(uint8_t))
+    {
+        return std::nullopt;
+    }
+
+    size_t numEntities = 0;
+    pldm_entity* extracted = nullptr;
+    pldm_entity_association_pdr_extract(
+        pdrData.data(), static_cast<uint16_t>(pdrData.size()), &numEntities,
+        &extracted);
+    if (!extracted)
+    {
+        return std::nullopt;
+    }
+
+    /* The container entity is the first extracted entity, the contained
+     * entities follow it.
+     */
+    EntityAssociation association{
+        pdrData[sizeof(pldm_pdr_hdr) +
+                offsetof(pldm_pdr_entity_association, association_type)],
+        EntityKey{extracted[0].entity_type, extracted[0].entity_instance_num,
+                  extracted[0].entity_container_id},
+        {}};
+    association.containedEntities.reserve(numEntities - 1);
+    for (size_t i = 1; i < numEntities; ++i)
+    {
+        association.containedEntities.emplace_back(EntityKey{
+            extracted[i].entity_type, extracted[i].entity_instance_num,
+            extracted[i].entity_container_id});
+    }
+    free(extracted);
+
+    return association;
+}
+
+std::shared_ptr<Entity> Terminus::getEntity(const EntityKey& key)
+{
+    return entityManager.getEntity(key);
+}
+
+std::string Terminus::getEntityInventoryPath(const EntityKey& key)
+{
+    auto entity = getEntity(key);
+    if (entity)
+    {
+        return entity->getPath();
+    }
+
+    return inventoryPath;
 }
 
 void Terminus::addNextSensorFromPDRs()
@@ -498,7 +547,9 @@ void Terminus::addNumericSensor(
     try
     {
         auto sensor = std::make_shared<NumericSensor>(
-            tid, true, pdr, sensorName, inventoryPath);
+            tid, true, pdr, sensorName,
+            getEntityInventoryPath({pdr->entity_type, pdr->entity_instance_num,
+                                    pdr->container_id}));
         lg2::info("Created NumericSensor {NAME}", "NAME", sensorName);
         numericSensors.emplace_back(sensor);
     }
@@ -606,7 +657,9 @@ void Terminus::addCompactNumericSensor(
     try
     {
         auto sensor = std::make_shared<NumericSensor>(
-            tid, true, pdr, sensorName, inventoryPath);
+            tid, true, pdr, sensorName,
+            getEntityInventoryPath(
+                {pdr->entity_type, pdr->entity_instance, pdr->container_id}));
         lg2::info("Created Compact NumericSensor {NAME}", "NAME", sensorName);
         numericSensors.emplace_back(sensor);
     }
