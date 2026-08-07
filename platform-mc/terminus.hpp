@@ -4,6 +4,7 @@
 #include "dbus_impl_fru.hpp"
 #include "entity_manager.hpp"
 #include "numeric_sensor.hpp"
+#include "state_sensor.hpp"
 
 #include <libpldm/fru.h>
 #include <libpldm/pdr.h>
@@ -154,6 +155,9 @@ class Terminus
     /** @brief A list of numericSensors */
     std::vector<std::shared_ptr<NumericSensor>> numericSensors{};
 
+    /** @brief A list of stateSensors */
+    std::vector<std::shared_ptr<StateSensor>> stateSensors{};
+
     /** @brief The flag indicates that the terminus FIFO contains a large
      *         message that will require a multipart transfer via the
      *         PollForPlatformEvent command
@@ -225,6 +229,14 @@ class Terminus
      */
     std::shared_ptr<StateSets> getEntityStateSets(const EntityKey& key);
 
+    /** @brief Get the State Sensor object of the entity identification fields
+     *
+     *  @param[in] id - sensor ID
+     *
+     *  @return state sensor object
+     */
+    std::shared_ptr<StateSensor> getStateSensorObject(SensorID id);
+
   private:
     /** @brief Find the terminus name from the Entity Auxiliary Names PDR.
      *  @return terminus name in string option
@@ -288,6 +300,14 @@ class Terminus
     std::shared_ptr<SensorAuxiliaryNames> parseCompactNumericSensorNames(
         const std::vector<uint8_t>& pdrData);
 
+    /** @brief Parse the state sensor PDRs
+     *
+     *  @param[in] pdrData - the response PDRs from GetPDR command
+     *  @return pointer to parsed state sensor info struct
+     */
+    std::shared_ptr<StateSensorInfo> parseStateSensorPDR(
+        const std::vector<uint8_t>& pdrData);
+
     /** @brief Parse the Entity Association PDRs
      *
      *  @param[in] pdrData - the response PDRs from GetPDR command
@@ -295,6 +315,12 @@ class Terminus
      */
     std::optional<EntityAssociation> parseEntityAssociationPDR(
         const std::vector<uint8_t>& pdrData);
+
+    /** @brief Construct the StateSensor class of every state sensor of the
+     *         terminus. A state sensor whose entity has no D-Bus object is
+     *         not constructed.
+     */
+    void addStateSensors();
 
     /** @brief Create the terminus inventory path under
      *         /xyz/openbmc_project/inventory/system/. The concrete
@@ -408,6 +434,9 @@ class Terminus
     /** @brief Compact Numeric Sensor PDR list */
     std::vector<std::shared_ptr<pldm_compact_numeric_sensor_pdr>>
         compactNumericSensorPdrs{};
+
+    /** @brief State Sensor PDR list */
+    std::vector<std::shared_ptr<StateSensorInfo>> stateSensorPdrs{};
 
     /** @brief Iteration to loop through sensor PDRs when adding sensors */
     SensorID sensorPdrIt = 0;
