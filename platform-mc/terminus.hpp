@@ -2,9 +2,11 @@
 
 #include "common/types.hpp"
 #include "dbus_impl_fru.hpp"
+#include "entity_manager.hpp"
 #include "numeric_sensor.hpp"
 
 #include <libpldm/fru.h>
+#include <libpldm/pdr.h>
 #include <libpldm/platform.h>
 
 #include <sdbusplus/server/object.hpp>
@@ -197,9 +199,26 @@ class Terminus
         return inventoryPath;
     }
 
+    /** @brief Get the Entity object of the entity identification fields
+     *
+     *  @param[in] key - the entity identification fields of the PDR
+     *
+     *  @return entity object
+     */
+    std::shared_ptr<Entity> getEntity(const EntityKey& key);
+
+    /** @brief Get the D-Bus object path which a sensor of an entity is
+     *         associated to
+     *
+     *  @param[in] key - the entity identification fields of the PDR
+     *
+     *  @return the path of the entity D-Bus object, the terminus inventory
+     *          path when the entity has no D-Bus object
+     */
+    std::string getEntityInventoryPath(const EntityKey& key);
+
   private:
-    /** @brief Find the Terminus Name from the Entity Auxiliary name list
-     *         The Entity Auxiliary name list is entityAuxiliaryNamesTbl.
+    /** @brief Find the terminus name from the Entity Auxiliary Names PDR.
      *  @return terminus name in string option
      */
     std::optional<std::string_view> findTerminusName();
@@ -261,8 +280,16 @@ class Terminus
     std::shared_ptr<SensorAuxiliaryNames> parseCompactNumericSensorNames(
         const std::vector<uint8_t>& pdrData);
 
+    /** @brief Parse the Entity Association PDRs
+     *
+     *  @param[in] pdrData - the response PDRs from GetPDR command
+     *  @return the containment record of the PDR
+     */
+    std::optional<EntityAssociation> parseEntityAssociationPDR(
+        const std::vector<uint8_t>& pdrData);
+
     /** @brief Create the terminus inventory path under
-     *         /xyz/openbmc_project/inventory/system/board/. The concrete
+     *         /xyz/openbmc_project/inventory/system/. The concrete
      *         Inventory.Item.* interface is selected from @p entityType.
      *
      *  @param[in] tName - the terminus name
@@ -273,10 +300,15 @@ class Terminus
      */
     bool createInventoryPath(std::string tName, uint16_t entityType);
 
-    /** @brief Find the PLDM entity type of the overall terminus entity.
+    /** @brief Find the identification fields of the overall terminus entity.
      *
-     *  Uses the same Entity Auxiliary Names PDR lookup as findTerminusName()
-     *  (i.e. the entry whose containerId is the system container).
+     *  Prefer the Entity Auxiliary Names PDR, then the root physical container.
+     *
+     *  @return entity identification fields, or nullopt if not found
+     */
+    std::optional<EntityKey> findTerminusEntityKey();
+
+    /** @brief Find the PLDM entity type of the overall terminus entity.
      *
      *  @return entity type, or 0 if not found
      */
@@ -328,14 +360,18 @@ class Terminus
     std::vector<std::shared_ptr<SensorAuxiliaryNames>>
         sensorAuxiliaryNamesTbl{};
 
-    /* @brief Entity Auxiliary Name list */
-    std::vector<std::shared_ptr<EntityAuxiliaryNames>>
-        entityAuxiliaryNamesTbl{};
+    /** @brief Inventory objects and containment of this terminus */
+    EntityManager entityManager;
 
     /** @brief Terminus name */
     EntityName terminusName{};
     /* @brief The pointer of inventory D-Bus interface for the terminus */
     std::unique_ptr<pldm::dbus_api::PldmEntityBase> inventoryItemInft = nullptr;
+
+    /* @brief The Inventory.Item interface of the terminus, which holds the
+     *        PrettyName and Present properties
+     */
+    std::unique_ptr<InventoryItemIntf> terminusItemIntf = nullptr;
 
     /* @brief The pointer of FRU decorator D-Bus interfaces */
     std::unique_ptr<pldm::dbus_api::PldmFruDecorators> fruDecoratorsIntf =
