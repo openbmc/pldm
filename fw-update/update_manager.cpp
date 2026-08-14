@@ -12,6 +12,7 @@
 #include <sdeventplus/source/event.hpp>
 #include <xyz/openbmc_project/Common/error.hpp>
 
+#include <algorithm>
 #include <cassert>
 #include <filesystem>
 #include <fstream>
@@ -271,15 +272,26 @@ DeviceUpdaterInfos UpdateManager::associatePkgToDevices(
     TotalComponentUpdates& totalNumComponentUpdates)
 {
     DeviceUpdaterInfos deviceUpdaterInfos;
+
+    std::unordered_map<eid, base::SortedDescriptors> sortedDescriptorMap;
+    for (const auto& [eid, descriptors] : descriptorMap)
+    {
+        sortedDescriptorMap.emplace(
+            eid,
+            base::SortedDescriptors(descriptors.begin(), descriptors.end()));
+    }
+
     for (size_t index = 0; index < fwDeviceIDRecords.size(); ++index)
     {
-        const auto& deviceIDDescriptors =
+        const auto& recordDescriptors =
             std::get<base::Descriptors>(fwDeviceIDRecords[index]);
-        for (const auto& [eid, descriptors] : descriptorMap)
+        const base::SortedDescriptors sortedRecordDescriptors(
+            recordDescriptors.begin(), recordDescriptors.end());
+        for (const auto& [eid, descriptors] : sortedDescriptorMap)
         {
             if (std::includes(descriptors.begin(), descriptors.end(),
-                              deviceIDDescriptors.begin(),
-                              deviceIDDescriptors.end()))
+                              sortedRecordDescriptors.begin(),
+                              sortedRecordDescriptors.end()))
             {
                 // Skip endpoints without usable GetFirmwareParameters data
                 auto compInfoSearch = componentInfoMap.find(eid);
