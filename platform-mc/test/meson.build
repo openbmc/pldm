@@ -27,6 +27,7 @@ platform_mc_test_lib = static_library(
         '../entity_manager.cpp',
         '../state_sensor.cpp',
         '../state_set.cpp',
+        '../state_set/link_state.cpp',
         '../../requester/mctp_endpoint_discovery.cpp',
     ],
     implicit_include_directories: false,
