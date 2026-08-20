@@ -69,6 +69,10 @@ if get_option('libpldmresponder').allowed()
     add_project_arguments('-DLIBPLDMRESPONDER', language: 'cpp')
 endif
 conf_data.set('DBUS_TIMEOUT', get_option('dbus-timeout-value'))
+conf_data.set(
+    'FW_UPDATE_MAX_ACTIVATION_WAIT',
+    get_option('fw-update-max-activation-wait'),
+)
 if get_option('softoff').allowed()
     conf_data.set(
         'SOFTOFF_TIMEOUT_SECONDS',

@@ -11,7 +11,7 @@ using Unavailable = sdbusplus::xyz::openbmc_project::Common::Error::Unavailable;
 
 sdbusplus::object_path Update::startUpdate(
     sdbusplus::message::unix_fd image,
-    ApplyTimeIntf::RequestedApplyTimes applyTime [[maybe_unused]])
+    ApplyTimeIntf::RequestedApplyTimes applyTime)
 {
     namespace software = sdbusplus::xyz::openbmc_project::Software::server;
     // If a firmware activation of a package is in progress, don't proceed with
@@ -28,6 +28,8 @@ sdbusplus::object_path Update::startUpdate(
             updateManager->resetActivationState();
         }
     }
+
+    updateManager->setRequestedApplyTime(applyTime);
 
     info("Starting update for image {FD}", "FD", image.fd);
     return sdbusplus::object_path(updateManager->processFd(image.fd));

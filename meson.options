@@ -139,3 +139,12 @@ option(
     value: '/var/lib/pldmd/fw-update-targets.json',
     description: 'Path to firmware update targets configuration JSON file',
 )
+
+option(
+    'fw-update-max-activation-wait',
+    type: 'integer',
+    min: 15,
+    max: 65535,
+    value: 65535,
+    description: 'Longest wait in seconds for a self-contained activation, whatever the device estimates',
+)
