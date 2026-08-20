@@ -320,7 +320,7 @@ Response UpdateManager::handleRequest(mctp_eid_t eid, uint8_t command,
                                       const pldm_msg* request, size_t reqMsgLen)
 {
     auto search = deviceUpdaterMap.find(eid);
-    if (search == deviceUpdaterMap.end())
+    if (search == deviceUpdaterMap.end() || search->second->isComplete())
     {
         return responder::CmdHandler::ccOnlyResponse(
             request, PLDM_FWUP_COMMAND_NOT_EXPECTED);
