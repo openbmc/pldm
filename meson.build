@@ -296,6 +296,7 @@ executable(
     'platform-mc/entity_manager.cpp',
     'platform-mc/state_sensor.cpp',
     'platform-mc/state_set.cpp',
+    'platform-mc/state_set/presence.cpp',
     oem_files,
     'requester/mctp_endpoint_discovery.cpp',
     implicit_include_directories: false,
