@@ -1,6 +1,7 @@
 #include "common/start_lifetime_as.hpp"
 #include "common/types.hpp"
 #include "mock_terminus_manager.hpp"
+#include "platform-mc/manager.hpp"
 #include "platform-mc/platform_manager.hpp"
 #include "platform-mc/terminus_manager.hpp"
 #include "requester/handler.hpp"
@@ -15,6 +16,8 @@
 #include <sdbusplus/timer.hpp>
 #include <sdeventplus/event.hpp>
 
+#include <array>
+
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
 
@@ -23,6 +26,129 @@ using ::testing::Between;
 using ::testing::Exactly;
 using ::testing::NiceMock;
 using ::testing::Return;
+
+struct BasicDiscoveryResponses
+{
+    explicit BasicDiscoveryResponses(
+        pldm_tid_t reportedTid = PLDM_TID_UNASSIGNED) :
+        getTid{0x00, 0x02, 0x02, PLDM_SUCCESS, reportedTid}
+    {}
+
+    std::array<uint8_t, sizeof(pldm_msg_hdr) + PLDM_BASE_GET_TID_RESP_BYTES>
+        getTid;
+    std::array<uint8_t, sizeof(pldm_msg_hdr) + PLDM_SET_TID_RESP_BYTES> setTid{
+        0x00, 0x02, 0x01, PLDM_SUCCESS};
+    // Report no supported PLDM types so discovery does not need additional
+    // GetPLDMVersion/GetPLDMCommands responses.
+    std::array<uint8_t,
+               sizeof(pldm_msg_hdr) + PLDM_BASE_GET_PLDM_TYPES_RESP_BYTES>
+        getTypes{0x00, 0x02, 0x04, PLDM_SUCCESS, 0x00, 0x00,
+                 0x00, 0x00, 0x00, 0x00,         0x00, 0x00};
+};
+
+class RecordingManager : public pldm::platform_mc::Manager
+{
+  public:
+    RecordingManager(sdeventplus::Event& event,
+                     pldm::platform_mc::RequesterHandler& handler,
+                     pldm::InstanceIdDb& instanceIdDb,
+                     pldm::platform_mc::TerminiMapper& observedTermini) :
+        Manager(event, handler, instanceIdDb), observedTermini(observedTermini)
+    {}
+
+    exec::task<int> afterDiscoverTerminus(
+        const std::vector<pldm_tid_t>& tids) override
+    {
+        discoveredTidBatches.emplace_back(tids);
+        for (auto tid : tids)
+        {
+            auto terminus = observedTermini.find(tid);
+            if (terminus != observedTermini.end())
+            {
+                terminus->second->initialized = true;
+            }
+        }
+        co_return PLDM_SUCCESS;
+    }
+
+    std::vector<std::vector<pldm_tid_t>> discoveredTidBatches;
+
+  private:
+    pldm::platform_mc::TerminiMapper& observedTermini;
+};
+
+class TerminusManagerDiscoveryRemovalTest : public testing::Test
+{
+  protected:
+    TerminusManagerDiscoveryRemovalTest() :
+        event(sdeventplus::Event::get_default()), instanceIdDb(),
+        reqHandler(pldmTransport, event, instanceIdDb, false,
+                   std::chrono::seconds(1), 2, std::chrono::milliseconds(100)),
+        mockTerminusManager(event, reqHandler, instanceIdDb, termini, nullptr)
+    {}
+
+    void enqueueDiscoveryResponses(BasicDiscoveryResponses& responses)
+    {
+        ASSERT_EQ(mockTerminusManager.enqueueResponse(
+                      std::start_lifetime_as<pldm_msg>(responses.getTid.data()),
+                      responses.getTid.size()),
+                  PLDM_SUCCESS);
+        ASSERT_EQ(mockTerminusManager.enqueueResponse(
+                      std::start_lifetime_as<pldm_msg>(responses.setTid.data()),
+                      responses.setTid.size()),
+                  PLDM_SUCCESS);
+        ASSERT_EQ(
+            mockTerminusManager.enqueueResponse(
+                std::start_lifetime_as<pldm_msg>(responses.getTypes.data()),
+                responses.getTypes.size()),
+            PLDM_SUCCESS);
+    }
+
+    PldmTransport* pldmTransport = nullptr;
+    sdeventplus::Event event;
+    TestInstanceIdDb instanceIdDb;
+    pldm::requester::Handler<pldm::requester::Request> reqHandler;
+    std::map<pldm_tid_t, std::shared_ptr<pldm::platform_mc::Terminus>> termini;
+    pldm::platform_mc::MockTerminusManager mockTerminusManager;
+};
+
+class TerminusManagerDiscoveryBatchTest : public testing::Test
+{
+  protected:
+    TerminusManagerDiscoveryBatchTest() :
+        event(sdeventplus::Event::get_default()), instanceIdDb(),
+        reqHandler(pldmTransport, event, instanceIdDb, false,
+                   std::chrono::seconds(1), 2, std::chrono::milliseconds(100)),
+        recordingManager(event, reqHandler, instanceIdDb, termini),
+        mockTerminusManager(event, reqHandler, instanceIdDb, termini,
+                            &recordingManager)
+    {}
+
+    void enqueueDiscoveryResponses(BasicDiscoveryResponses& responses)
+    {
+        ASSERT_EQ(mockTerminusManager.enqueueResponse(
+                      std::start_lifetime_as<pldm_msg>(responses.getTid.data()),
+                      responses.getTid.size()),
+                  PLDM_SUCCESS);
+        ASSERT_EQ(mockTerminusManager.enqueueResponse(
+                      std::start_lifetime_as<pldm_msg>(responses.setTid.data()),
+                      responses.setTid.size()),
+                  PLDM_SUCCESS);
+        ASSERT_EQ(
+            mockTerminusManager.enqueueResponse(
+                std::start_lifetime_as<pldm_msg>(responses.getTypes.data()),
+                responses.getTypes.size()),
+            PLDM_SUCCESS);
+    }
+
+    PldmTransport* pldmTransport = nullptr;
+    sdeventplus::Event event;
+    TestInstanceIdDb instanceIdDb;
+    pldm::platform_mc::RequesterHandler reqHandler;
+    pldm::platform_mc::TerminiMapper termini;
+    RecordingManager recordingManager;
+    pldm::platform_mc::MockTerminusManager mockTerminusManager;
+};
 
 class TerminusManagerTest : public testing::Test
 {
@@ -192,6 +318,130 @@ TEST_F(TerminusManagerTest, discoverMctpTerminusTest)
 
     mockTerminusManager.removeMctpTerminus(mctpInfos);
     EXPECT_EQ(0, termini.size());
+}
+
+TEST_F(TerminusManagerDiscoveryRemovalTest,
+       removeDuringDiscoveryDropsStaleTerminus)
+{
+    pldm::MctpInfo endpoint(12, "", "", 1, std::nullopt);
+    pldm::MctpInfos endpoints{endpoint};
+    BasicDiscoveryResponses responses;
+    enqueueDiscoveryResponses(responses);
+
+    bool endpointRemoved = false;
+    mockTerminusManager.setResponseHookAfter(3, [&] {
+        endpointRemoved = true;
+        mockTerminusManager.removeMctpTerminus(endpoints);
+    });
+
+    mockTerminusManager.discoverMctpTerminus(endpoints);
+
+    EXPECT_TRUE(endpointRemoved);
+    EXPECT_TRUE(termini.empty());
+    EXPECT_EQ(mockTerminusManager.toTid(endpoint), std::nullopt);
+    EXPECT_EQ(mockTerminusManager.getQueuedResponseCount(), 0);
+}
+
+TEST_F(TerminusManagerDiscoveryRemovalTest,
+       removeMctpTerminusCancelsEndpointRequests)
+{
+    pldm::MctpInfo endpoint(12, "", "", 1, std::nullopt);
+    pldm::MctpInfos endpoints{endpoint};
+
+    mockTerminusManager.removeMctpTerminus(endpoints);
+
+    ASSERT_EQ(mockTerminusManager.getCancelledMctpInfos().size(), 1);
+    EXPECT_EQ(mockTerminusManager.getCancelledMctpInfos().front(), endpoints);
+}
+
+TEST_F(TerminusManagerDiscoveryRemovalTest,
+       removalPrunesOnlyMatchingQueuedDiscovery)
+{
+    pldm::MctpInfo activeEndpoint(10, "", "", 1, std::nullopt);
+    // Use the same EID on two networks to verify that queue cleanup uses the
+    // complete endpoint key rather than removing every matching EID.
+    pldm::MctpInfo removedEndpoint(12, "", "", 1, std::nullopt);
+    pldm::MctpInfo survivingEndpoint(12, "", "", 2, std::nullopt);
+
+    BasicDiscoveryResponses activeResponses;
+    BasicDiscoveryResponses survivingResponses;
+    enqueueDiscoveryResponses(activeResponses);
+    enqueueDiscoveryResponses(survivingResponses);
+
+    bool pendingBatchQueued = false;
+    mockTerminusManager.setResponseHookAfter(3, [&] {
+        pendingBatchQueued = true;
+        mockTerminusManager.discoverMctpTerminus(
+            {removedEndpoint, survivingEndpoint});
+        mockTerminusManager.removeMctpTerminus({removedEndpoint});
+    });
+
+    mockTerminusManager.discoverMctpTerminus({activeEndpoint});
+
+    EXPECT_TRUE(pendingBatchQueued);
+    EXPECT_NE(mockTerminusManager.toTid(activeEndpoint), std::nullopt);
+    EXPECT_EQ(mockTerminusManager.toTid(removedEndpoint), std::nullopt);
+    EXPECT_NE(mockTerminusManager.toTid(survivingEndpoint), std::nullopt);
+    EXPECT_EQ(termini.size(), 2);
+    EXPECT_EQ(mockTerminusManager.getQueuedResponseCount(), 0);
+}
+
+TEST_F(TerminusManagerDiscoveryRemovalTest,
+       rediscoveryAfterRemovalUsesNewGeneration)
+{
+    pldm::MctpInfo endpoint(12, "", "", 1, std::nullopt);
+    pldm::MctpInfos endpoints{endpoint};
+
+    BasicDiscoveryResponses staleResponses;
+    BasicDiscoveryResponses currentResponses;
+    enqueueDiscoveryResponses(staleResponses);
+    enqueueDiscoveryResponses(currentResponses);
+
+    bool endpointRediscovered = false;
+    mockTerminusManager.setResponseHookAfter(3, [&] {
+        mockTerminusManager.removeMctpTerminus(endpoints);
+        mockTerminusManager.discoverMctpTerminus(endpoints);
+        endpointRediscovered = true;
+    });
+
+    mockTerminusManager.discoverMctpTerminus(endpoints);
+
+    EXPECT_TRUE(endpointRediscovered);
+    auto tid = mockTerminusManager.toTid(endpoint);
+    ASSERT_NE(tid, std::nullopt);
+    EXPECT_TRUE(termini.contains(tid.value()));
+    EXPECT_EQ(termini.size(), 1);
+    // The second set of responses must be consumed by the new generation;
+    // otherwise the old discovery result was incorrectly reused.
+    EXPECT_EQ(mockTerminusManager.getQueuedResponseCount(), 0);
+}
+
+TEST_F(TerminusManagerDiscoveryBatchTest,
+       postDiscoveryReceivesOnlyCurrentBatchTids)
+{
+    pldm::MctpInfo endpointA(10, "", "", 1, std::nullopt);
+    pldm::MctpInfo endpointB(11, "", "", 1, std::nullopt);
+    BasicDiscoveryResponses responsesA;
+    BasicDiscoveryResponses responsesB;
+    enqueueDiscoveryResponses(responsesA);
+    enqueueDiscoveryResponses(responsesB);
+
+    mockTerminusManager.setResponseHookAfter(3, [&] {
+        mockTerminusManager.discoverMctpTerminus({endpointB});
+    });
+
+    mockTerminusManager.discoverMctpTerminus({endpointA});
+
+    auto tidA = mockTerminusManager.toTid(endpointA);
+    auto tidB = mockTerminusManager.toTid(endpointB);
+    ASSERT_NE(tidA, std::nullopt);
+    ASSERT_NE(tidB, std::nullopt);
+    ASSERT_EQ(recordingManager.discoveredTidBatches.size(), 2);
+    EXPECT_THAT(recordingManager.discoveredTidBatches[0],
+                testing::ElementsAre(tidA.value()));
+    EXPECT_THAT(recordingManager.discoveredTidBatches[1],
+                testing::ElementsAre(tidB.value()));
+    EXPECT_EQ(mockTerminusManager.getQueuedResponseCount(), 0);
 }
 
 TEST_F(TerminusManagerTest, negativeDiscoverMctpTerminusTest)

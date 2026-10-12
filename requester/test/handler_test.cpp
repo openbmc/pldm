@@ -321,6 +321,169 @@ TEST_F(HandlerTest, pendingRequestSendFailureCompletesCoroutine)
     stdexec::sync_wait(scope.on_empty());
 }
 
+TEST_F(HandlerTest, cancelEndpointRequestsCompletesActiveAndPendingRequests)
+{
+    ControlledRequest::reset();
+
+    exec::async_scope scope;
+    Handler<ControlledRequest> reqHandler(
+        pldmTransport, event, instanceIdDb, false, seconds(1), 2,
+        milliseconds(100));
+
+    auto activeInstanceId = instanceIdDb.next(eid);
+    auto pendingInstanceId = instanceIdDb.next(eid);
+    ASSERT_TRUE(activeInstanceId);
+    ASSERT_TRUE(pendingInstanceId);
+
+    int activeRc = PLDM_SUCCESS;
+    int pendingRc = PLDM_SUCCESS;
+    size_t activeResponseLen = 1;
+    size_t pendingResponseLen = 1;
+    bool activeDone = false;
+    bool pendingDone = false;
+
+    auto sendRequest =
+        [&](uint8_t instanceId, int& requestRc, size_t& responseLen,
+            bool& done) -> exec::task<void> {
+        pldm::Request request(sizeof(pldm_msg_hdr) + sizeof(uint8_t), 0);
+        auto requestPtr = std::start_lifetime_as<pldm_msg>(request.data());
+        requestPtr->hdr.instance_id = instanceId;
+
+        const pldm_msg* responseMsg = nullptr;
+        std::tie(requestRc, responseMsg, responseLen) =
+            co_await reqHandler.sendRecvMsg(eid, std::move(request));
+        done = true;
+    };
+
+    scope.spawn(sendRequest(activeInstanceId.value(), activeRc,
+                            activeResponseLen, activeDone),
+                exec::default_task_context<void>(stdexec::inline_scheduler{}));
+    scope.spawn(sendRequest(pendingInstanceId.value(), pendingRc,
+                            pendingResponseLen, pendingDone),
+                exec::default_task_context<void>(stdexec::inline_scheduler{}));
+
+    EXPECT_FALSE(activeDone);
+    EXPECT_FALSE(pendingDone);
+
+    reqHandler.cancelEndpointRequests(eid);
+
+    EXPECT_TRUE(activeDone);
+    EXPECT_TRUE(pendingDone);
+    EXPECT_EQ(activeRc, PLDM_ERROR_NOT_READY);
+    EXPECT_EQ(pendingRc, PLDM_ERROR_NOT_READY);
+    EXPECT_EQ(activeResponseLen, 0);
+    EXPECT_EQ(pendingResponseLen, 0);
+    EXPECT_EQ(ControlledRequest::stopCount, 1);
+
+    stdexec::sync_wait(scope.on_empty());
+}
+
+TEST_F(HandlerTest, cancelEndpointRequestsDoesNotAffectOtherEndpoint)
+{
+    ControlledRequest::reset();
+
+    constexpr mctp_eid_t removedEid = 10;
+    constexpr mctp_eid_t otherEid = 11;
+    exec::async_scope scope;
+    Handler<ControlledRequest> reqHandler(
+        pldmTransport, event, instanceIdDb, false, seconds(1), 2,
+        milliseconds(100));
+
+    auto removedActiveInstanceId = instanceIdDb.next(removedEid);
+    auto removedPendingInstanceId = instanceIdDb.next(removedEid);
+    auto otherInstanceId = instanceIdDb.next(otherEid);
+    ASSERT_TRUE(removedActiveInstanceId);
+    ASSERT_TRUE(removedPendingInstanceId);
+    ASSERT_TRUE(otherInstanceId);
+
+    int removedActiveRc = PLDM_SUCCESS;
+    int removedPendingRc = PLDM_SUCCESS;
+    int otherRc = PLDM_SUCCESS;
+    bool removedActiveDone = false;
+    bool removedPendingDone = false;
+    bool otherDone = false;
+
+    auto sendRequest = [&](mctp_eid_t requestEid, uint8_t instanceId,
+                           int& requestRc, bool& done) -> exec::task<void> {
+        pldm::Request request(sizeof(pldm_msg_hdr) + sizeof(uint8_t), 0);
+        auto requestPtr = std::start_lifetime_as<pldm_msg>(request.data());
+        requestPtr->hdr.instance_id = instanceId;
+
+        const pldm_msg* responseMsg = nullptr;
+        size_t responseLen = 1;
+        std::tie(requestRc, responseMsg, responseLen) =
+            co_await reqHandler.sendRecvMsg(requestEid, std::move(request));
+        EXPECT_EQ(responseLen, 0);
+        done = true;
+    };
+
+    scope.spawn(sendRequest(removedEid, removedActiveInstanceId.value(),
+                            removedActiveRc, removedActiveDone),
+                exec::default_task_context<void>(stdexec::inline_scheduler{}));
+    scope.spawn(sendRequest(removedEid, removedPendingInstanceId.value(),
+                            removedPendingRc, removedPendingDone),
+                exec::default_task_context<void>(stdexec::inline_scheduler{}));
+    scope.spawn(sendRequest(otherEid, otherInstanceId.value(), otherRc,
+                            otherDone),
+                exec::default_task_context<void>(stdexec::inline_scheduler{}));
+
+    reqHandler.cancelEndpointRequests(removedEid);
+
+    EXPECT_TRUE(removedActiveDone);
+    EXPECT_TRUE(removedPendingDone);
+    EXPECT_EQ(removedActiveRc, PLDM_ERROR_NOT_READY);
+    EXPECT_EQ(removedPendingRc, PLDM_ERROR_NOT_READY);
+    EXPECT_FALSE(otherDone);
+    EXPECT_EQ(ControlledRequest::stopCount, 1);
+
+    reqHandler.cancelEndpointRequests(otherEid);
+    EXPECT_TRUE(otherDone);
+    EXPECT_EQ(otherRc, PLDM_ERROR_NOT_READY);
+    EXPECT_EQ(ControlledRequest::stopCount, 2);
+
+    stdexec::sync_wait(scope.on_empty());
+}
+
+TEST_F(HandlerTest, cancellationCallbackCanRegisterNewRequest)
+{
+    ControlledRequest::reset();
+    Handler<ControlledRequest> reqHandler(
+        pldmTransport, event, instanceIdDb, false, seconds(1), 2,
+        milliseconds(100));
+    auto instanceId = instanceIdDb.next(eid);
+    ASSERT_TRUE(instanceId);
+    int cancelledCount = 0;
+    int newRequestCount = 0;
+    ASSERT_EQ(reqHandler.registerRequest(
+                  eid, instanceId.value(), 0, 0, {},
+                  [&](mctp_eid_t, const pldm_msg*, size_t) {
+                      ++cancelledCount;
+                      auto newInstanceId = instanceIdDb.next(eid);
+                      ASSERT_TRUE(newInstanceId);
+                      EXPECT_EQ(reqHandler.registerRequest(
+                                    eid, newInstanceId.value(), 0, 0, {},
+                                    [&](mctp_eid_t, const pldm_msg*, size_t) {
+                                        ++newRequestCount;
+                                    }),
+                                PLDM_SUCCESS);
+                  }),
+              PLDM_SUCCESS);
+
+    reqHandler.cancelEndpointRequests(eid);
+    EXPECT_EQ(cancelledCount, 1);
+    EXPECT_EQ(newRequestCount, 0);
+    EXPECT_EQ(ControlledRequest::stopCount, 1);
+
+    reqHandler.cancelEndpointRequests(eid);
+    EXPECT_EQ(newRequestCount, 1);
+    EXPECT_EQ(ControlledRequest::stopCount, 2);
+
+    reqHandler.cancelEndpointRequests(eid);
+    EXPECT_EQ(cancelledCount, 1);
+    EXPECT_EQ(newRequestCount, 1);
+    EXPECT_EQ(ControlledRequest::stopCount, 2);
+}
+
 TEST_F(HandlerTest, singleRequestCancellationScenarioUsingCoroutine)
 {
     exec::async_scope scope;

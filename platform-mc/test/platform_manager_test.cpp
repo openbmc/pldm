@@ -6,6 +6,8 @@
 
 #include <sdeventplus/event.hpp>
 
+#include <array>
+
 #include <gtest/gtest.h>
 
 class PlatformManagerTest : public testing::Test
@@ -29,6 +31,92 @@ class PlatformManagerTest : public testing::Test
     pldm::platform_mc::PlatformManager platformManager;
     std::map<pldm_tid_t, std::shared_ptr<pldm::platform_mc::Terminus>> termini;
 };
+
+class PlatformManagerStaleWorkTest : public testing::Test
+{
+  protected:
+    PlatformManagerStaleWorkTest() :
+        event(sdeventplus::Event::get_default()), instanceIdDb(),
+        reqHandler(pldmTransport, event, instanceIdDb, false,
+                   std::chrono::seconds(1), 2, std::chrono::milliseconds(100)),
+        mockTerminusManager(event, reqHandler, instanceIdDb, termini, nullptr),
+        platformManager(mockTerminusManager, termini, nullptr)
+    {}
+
+    PldmTransport* pldmTransport = nullptr;
+    sdeventplus::Event event;
+    TestInstanceIdDb instanceIdDb;
+    pldm::requester::Handler<pldm::requester::Request> reqHandler;
+    std::map<pldm_tid_t, std::shared_ptr<pldm::platform_mc::Terminus>> termini;
+    pldm::platform_mc::MockTerminusManager mockTerminusManager;
+    pldm::platform_mc::PlatformManager platformManager;
+};
+
+TEST_F(PlatformManagerStaleWorkTest, initTerminusInitializesOnlyRequestedTids)
+{
+    auto endpointA = pldm::MctpInfo(10, "", "", 1, std::nullopt);
+    auto endpointB = pldm::MctpInfo(11, "", "", 1, std::nullopt);
+    auto tidA = mockTerminusManager.mapTid(endpointA);
+    auto tidB = mockTerminusManager.mapTid(endpointB);
+    ASSERT_NE(tidA, std::nullopt);
+    ASSERT_NE(tidB, std::nullopt);
+
+    auto terminusA = std::make_shared<pldm::platform_mc::Terminus>(
+        tidA.value(), 1 << PLDM_BASE, event);
+    auto terminusB = std::make_shared<pldm::platform_mc::Terminus>(
+        tidB.value(), 1 << PLDM_BASE, event);
+    termini.emplace(tidA.value(), terminusA);
+    termini.emplace(tidB.value(), terminusB);
+
+    stdexec::sync_wait(platformManager.initTerminus({tidA.value()}));
+
+    EXPECT_TRUE(terminusA->initialized);
+    EXPECT_FALSE(terminusB->initialized);
+}
+
+TEST_F(PlatformManagerStaleWorkTest, replacedTerminusIsNotUpdatedAfterAwait)
+{
+    auto endpoint = pldm::MctpInfo(10, "", "", 1, std::nullopt);
+    auto mappedTid = mockTerminusManager.mapTid(endpoint);
+    ASSERT_NE(mappedTid, std::nullopt);
+    auto tid = mappedTid.value();
+
+    auto oldTerminus = std::make_shared<pldm::platform_mc::Terminus>(
+        tid, 1 << PLDM_BASE | 1 << PLDM_PLATFORM, event);
+    termini.emplace(tid, oldTerminus);
+
+    auto commandCount = PLDM_MAX_TYPES * (PLDM_MAX_CMDS_PER_TYPE / 8);
+    std::vector<uint8_t> commands(commandCount);
+    auto commandIndex = PLDM_PLATFORM * (PLDM_MAX_CMDS_PER_TYPE / 8) +
+                        (PLDM_EVENT_MESSAGE_BUFFER_SIZE / 8);
+    commands[commandIndex] |= 1 << (PLDM_EVENT_MESSAGE_BUFFER_SIZE % 8);
+    oldTerminus->setSupportedCommands(commands);
+
+    mockTerminusManager.updateMctpEndpointAvailability(endpoint, true);
+
+    const size_t responseLength = 3;
+    std::array<uint8_t, sizeof(pldm_msg_hdr) + responseLength> response{
+        0x00, 0x02, 0x0d, PLDM_SUCCESS, 32, 0};
+    ASSERT_EQ(mockTerminusManager.enqueueResponse(
+                  std::start_lifetime_as<pldm_msg>(response.data()),
+                  response.size()),
+              PLDM_SUCCESS);
+
+    std::shared_ptr<pldm::platform_mc::Terminus> replacement;
+    mockTerminusManager.setResponseHookAfter(1, [&] {
+        replacement = std::make_shared<pldm::platform_mc::Terminus>(
+            tid, 1 << PLDM_BASE, event);
+        termini[tid] = replacement;
+    });
+
+    stdexec::sync_wait(platformManager.initTerminus({tid}));
+
+    ASSERT_NE(replacement, nullptr);
+    EXPECT_EQ(termini.at(tid), replacement);
+    EXPECT_FALSE(oldTerminus->initialized);
+    EXPECT_FALSE(replacement->initialized);
+    EXPECT_EQ(mockTerminusManager.getQueuedResponseCount(), 0);
+}
 
 TEST_F(PlatformManagerTest, initTerminusTest)
 {
