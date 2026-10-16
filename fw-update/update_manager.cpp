@@ -232,6 +232,14 @@ DeviceUpdaterInfos UpdateManager::associatePkgToDevices(
     DeviceUpdaterInfos deviceUpdaterInfos;
     for (size_t index = 0; index < fwDeviceIDRecords.size(); ++index)
     {
+        const auto& applicableComponents =
+            std::get<pkg::ApplicableComponents>(fwDeviceIDRecords[index]);
+        // DeviceUpdater needs at least one component to update, so a record
+        // with no applicable components does not apply to any device
+        if (applicableComponents.empty())
+        {
+            continue;
+        }
         const auto& deviceIDDescriptors =
             std::get<base::Descriptors>(fwDeviceIDRecords[index]);
         for (const auto& [eid, descriptors] : descriptorMap)
@@ -255,9 +263,6 @@ DeviceUpdaterInfos UpdateManager::associatePkgToDevices(
                     continue;
                 }
                 deviceUpdaterInfos.emplace_back(std::make_pair(eid, index));
-                const auto& applicableComponents =
-                    std::get<pkg::ApplicableComponents>(
-                        fwDeviceIDRecords[index]);
                 totalNumComponentUpdates += applicableComponents.size();
             }
         }

@@ -1,12 +1,16 @@
 #include "fw-update/update_manager.hpp"
 #include "test/test_instance_id.hpp"
 
+#include <libpldm/edac.h>
 #include <libpldm/firmware_update.h>
 #include <unistd.h>
 
 #include <array>
+#include <cstdint>
 #include <filesystem>
 #include <fstream>
+#include <set>
+#include <vector>
 
 #include <gtest/gtest.h>
 
@@ -221,6 +225,57 @@ class UpdateManagerCompInfoTest : public testing::Test
         return packageCopy;
     }
 
+    // A copy of ./test_pkg whose only device ID record has no applicable
+    // components, with the package header checksum recomputed
+    std::filesystem::path copyTestPackageWithoutApplicableComponents()
+    {
+        // PackageHeaderSize follows the 16-byte UUID and the revision byte;
+        // byte 62 is the record's one-byte ApplicableComponents bitmap
+        constexpr size_t pkgHeaderSizeOffset = 17;
+        constexpr size_t applicableComponentsOffset = 62;
+
+        auto path = copyTestPackage();
+        std::fstream pkg(path, std::ios::binary | std::ios::in | std::ios::out);
+        std::array<uint8_t, sizeof(uint16_t)> sizeBytes{};
+        pkg.seekg(pkgHeaderSizeOffset);
+        pkg.read(reinterpret_cast<char*>(sizeBytes.data()), sizeBytes.size());
+        const size_t pkgHeaderSize = sizeBytes[0] | (sizeBytes[1] << 8);
+
+        // The bitmap byte must lie before the trailing checksum
+        constexpr size_t minPkgHeaderSize =
+            applicableComponentsOffset + 1 + sizeof(uint32_t);
+        EXPECT_GE(pkgHeaderSize, minPkgHeaderSize);
+        if (pkgHeaderSize < minPkgHeaderSize)
+        {
+            return path;
+        }
+
+        std::vector<uint8_t> header(pkgHeaderSize);
+        pkg.seekg(0);
+        pkg.read(reinterpret_cast<char*>(header.data()), header.size());
+        EXPECT_EQ(header[applicableComponentsOffset], 0x01);
+        header[applicableComponentsOffset] = 0x00;
+
+        // The CRC-32 of the rest of the header is its last four bytes
+        const size_t checksumOffset = pkgHeaderSize - sizeof(uint32_t);
+        const uint32_t checksum =
+            pldm_edac_crc32(header.data(), checksumOffset);
+        for (size_t i = 0; i < sizeof(checksum); ++i)
+        {
+            header[checksumOffset + i] = (checksum >> (8 * i)) & 0xFF;
+        }
+        pkg.seekp(0);
+        pkg.write(reinterpret_cast<const char*>(header.data()), header.size());
+        return path;
+    }
+
+    // Fixture is a friend of UpdateManager: expose skippedEids to TEST_F
+    static const std::set<mctp_eid_t>& skippedEidsOf(
+        const UpdateManager& manager)
+    {
+        return manager.skippedEids;
+    }
+
     // RequestFirmwareData for the first 512-byte chunk
     static Response requestFwData(UpdateManager& manager, mctp_eid_t eid)
     {
@@ -355,4 +410,97 @@ TEST_F(UpdateManagerCompInfoTest, skippedDeviceFailsUpdate)
     ASSERT_NE(manager.activation, nullptr);
     EXPECT_EQ(manager.activation->activation(),
               software::Activation::Activations::Failed);
+}
+
+TEST_F(UpdateManagerCompInfoTest,
+       noDeviceMatchesRecordWithoutApplicableComponents)
+{
+    constexpr mctp_eid_t eid = 1;
+    descriptorMap = {{eid, uuidDescriptors}};
+    componentInfoMap = {{eid, {{std::make_pair(10, 100), 1}}}};
+
+    UpdateManager manager(event, handler, instanceIdDb, descriptorMap,
+                          componentInfoMap);
+    EXPECT_EQ(
+        manager.processPackage(copyTestPackageWithoutApplicableComponents()),
+        -1);
+
+    // The only record has no applicable components, so no device matches
+    // and the package is not applied
+    ASSERT_NE(manager.activation, nullptr);
+    EXPECT_EQ(manager.activation->activation(),
+              software::Activation::Activations::Invalid);
+
+    // The device must not get a DeviceUpdater with no components to index
+    auto response = requestFwData(manager, eid);
+    ASSERT_EQ(response.size(), sizeof(pldm_msg));
+    EXPECT_EQ(response[sizeof(pldm_msg_hdr)], PLDM_FWUP_COMMAND_NOT_EXPECTED);
+}
+
+TEST_F(UpdateManagerCompInfoTest,
+       recordWithoutApplicableComponentsDoesNotStopOtherDevices)
+{
+    constexpr mctp_eid_t eidWithoutComponents = 1;
+    constexpr mctp_eid_t eidWithComponents = 2;
+    const base::Descriptors otherDescriptors{
+        {PLDM_FWUP_UUID, std::vector<uint8_t>(16, 0xAA)}};
+    descriptorMap = {{eidWithoutComponents, uuidDescriptors},
+                     {eidWithComponents, otherDescriptors}};
+    componentInfoMap = {{eidWithoutComponents, {{std::make_pair(10, 100), 1}}},
+                        {eidWithComponents, {{std::make_pair(10, 100), 1}}}};
+    pkg::FirmwareDeviceIDRecords fwDeviceIDRecords{
+        {1, {}, "VersionString2", uuidDescriptors, {}},
+        {1, {0x00}, "VersionString3", otherDescriptors, {}}};
+
+    UpdateManager manager(event, handler, instanceIdDb, descriptorMap,
+                          componentInfoMap);
+    TotalComponentUpdates totalNumComponentUpdates = 0;
+    auto deviceUpdaterInfos = manager.associatePkgToDevices(
+        fwDeviceIDRecords, descriptorMap, componentInfoMap,
+        totalNumComponentUpdates);
+
+    // The other device still gets its record and is counted, and the device
+    // whose only record has no applicable components is not matched or
+    // skipped
+    ASSERT_EQ(deviceUpdaterInfos.size(), 1);
+    EXPECT_EQ(deviceUpdaterInfos[0].first, eidWithComponents);
+    EXPECT_EQ(deviceUpdaterInfos[0].second, 1);
+    EXPECT_EQ(totalNumComponentUpdates, 1);
+    EXPECT_TRUE(skippedEidsOf(manager).empty());
+}
+
+TEST_F(UpdateManagerCompInfoTest,
+       recordWithoutApplicableComponentsDoesNotSkipAnotherMatch)
+{
+    constexpr mctp_eid_t eid = 1;
+    descriptorMap = {{eid, uuidDescriptors}};
+    componentInfoMap = {{eid, {{std::make_pair(10, 100), 1}}}};
+    const pkg::FirmwareDeviceIDRecord recordWithoutComponents{
+        1, {}, "VersionString2", uuidDescriptors, {}};
+    const pkg::FirmwareDeviceIDRecord recordWithComponents{
+        1, {0x00}, "VersionString3", uuidDescriptors, {}};
+
+    // The device is matched through the record that has a component,
+    // whichever order the records come in
+    for (const auto& [fwDeviceIDRecords, usableIndex] :
+         {std::pair{pkg::FirmwareDeviceIDRecords{recordWithoutComponents,
+                                                 recordWithComponents},
+                    size_t{1}},
+          std::pair{pkg::FirmwareDeviceIDRecords{recordWithComponents,
+                                                 recordWithoutComponents},
+                    size_t{0}}})
+    {
+        UpdateManager manager(event, handler, instanceIdDb, descriptorMap,
+                              componentInfoMap);
+        TotalComponentUpdates totalNumComponentUpdates = 0;
+        auto deviceUpdaterInfos = manager.associatePkgToDevices(
+            fwDeviceIDRecords, descriptorMap, componentInfoMap,
+            totalNumComponentUpdates);
+
+        ASSERT_EQ(deviceUpdaterInfos.size(), 1);
+        EXPECT_EQ(deviceUpdaterInfos[0].first, eid);
+        EXPECT_EQ(deviceUpdaterInfos[0].second, usableIndex);
+        EXPECT_EQ(totalNumComponentUpdates, 1);
+        EXPECT_TRUE(skippedEidsOf(manager).empty());
+    }
 }

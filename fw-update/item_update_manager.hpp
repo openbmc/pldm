@@ -144,8 +144,8 @@ class ItemUpdateManager : public UpdateManagerBase, public ItemUpdateIntf
      * @param[in] fwDeviceIDRecords The firmware device ID records
      * @param[in] descriptors The descriptors to match against
      *
-     * @return The offset of the device ID record if found, std::nullopt
-     * otherwise.
+     * @return The offset of the first matching device ID record that has
+     * applicable components, std::nullopt otherwise.
      */
     std::optional<DeviceIDRecordOffset> associatePkgToDevice(
         const pkg::FirmwareDeviceIDRecords& fwDeviceIDRecords,
