@@ -26,6 +26,7 @@
 #include <utility>
 
 class UpdateManagerTest;
+class UpdateManagerCompInfoTest;
 
 namespace pldm
 {
@@ -163,7 +164,8 @@ class UpdateManager : public UpdateManagerBase
 
     /** @brief Associate firmware device ID records in the package to
      *         discovered devices, skipping endpoints whose component info
-     *         is missing or empty and recording them in skippedEids
+     *         is missing or empty, or none of whose matching records has
+     *         applicable components, and recording them in skippedEids
      *
      *  @param[in] fwDeviceIDRecords - Device ID records in the package
      *  @param[in] descriptorMap - Descriptors of the discovered devices
@@ -258,6 +260,7 @@ class UpdateManager : public UpdateManagerBase
     uint8_t lastProgress = 0;
 
     friend class ::UpdateManagerTest;
+    friend class ::UpdateManagerCompInfoTest;
 };
 
 } // namespace fw_update

@@ -131,3 +131,28 @@ TEST_F(ItemUpdateManagerTest, activationProgressRestartsAfterTeardown)
     EXPECT_EQ(response[sizeof(pldm_msg_hdr)], PLDM_SUCCESS);
     EXPECT_EQ(progressOf(manager)->progress(), 48);
 }
+
+TEST_F(ItemUpdateManagerTest, noAssociationForRecordWithoutApplicableComponents)
+{
+    ItemUpdateManager manager(eid, event, handler, instanceIdDb, objPath, "sw",
+                              descriptors, componentInfo);
+
+    // A matching record with no applicable components cannot update the
+    // device
+    pkg::FirmwareDeviceIDRecords fwDeviceIDRecords{
+        {1, {}, "VersionString2", descriptors, {}}};
+    EXPECT_FALSE(manager.associatePkgToDevice(fwDeviceIDRecords, descriptors)
+                     .has_value());
+
+    fwDeviceIDRecords = {{1, {0x00}, "VersionString2", descriptors, {}}};
+    auto offset = manager.associatePkgToDevice(fwDeviceIDRecords, descriptors);
+    ASSERT_TRUE(offset.has_value());
+    EXPECT_EQ(*offset, 0);
+
+    // A later matching record that has a component is used instead
+    fwDeviceIDRecords = {{1, {}, "VersionString2", descriptors, {}},
+                         {1, {0x00}, "VersionString3", descriptors, {}}};
+    offset = manager.associatePkgToDevice(fwDeviceIDRecords, descriptors);
+    ASSERT_TRUE(offset.has_value());
+    EXPECT_EQ(*offset, 1);
+}

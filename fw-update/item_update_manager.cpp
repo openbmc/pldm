@@ -169,6 +169,7 @@ std::optional<DeviceIDRecordOffset> ItemUpdateManager::associatePkgToDevice(
     const pkg::FirmwareDeviceIDRecords& fwDeviceIDRecords,
     const base::Descriptors& descriptors)
 {
+    bool matchedWithoutComponents = false;
     for (size_t index = 0; index < fwDeviceIDRecords.size(); ++index)
     {
         const auto& deviceIDDescriptors =
@@ -177,8 +178,20 @@ std::optional<DeviceIDRecordOffset> ItemUpdateManager::associatePkgToDevice(
                           deviceIDDescriptors.begin(),
                           deviceIDDescriptors.end()))
         {
+            // DeviceUpdater needs at least one component to update
+            if (std::get<pkg::ApplicableComponents>(fwDeviceIDRecords[index])
+                    .empty())
+            {
+                matchedWithoutComponents = true;
+                continue;
+            }
             return index;
         }
+    }
+    if (matchedWithoutComponents)
+    {
+        error(
+            "No firmware device ID record matching the device has applicable components");
     }
     return std::nullopt;
 }

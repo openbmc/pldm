@@ -9,6 +9,7 @@
 #include <phosphor-logging/lg2.hpp>
 #include <sdeventplus/source/event.hpp>
 
+#include <algorithm>
 #include <cassert>
 #include <filesystem>
 #include <fstream>
@@ -230,6 +231,7 @@ DeviceUpdaterInfos UpdateManager::associatePkgToDevices(
     TotalComponentUpdates& totalNumComponentUpdates)
 {
     DeviceUpdaterInfos deviceUpdaterInfos;
+    std::set<mctp_eid_t> emptyRecordEids;
     for (size_t index = 0; index < fwDeviceIDRecords.size(); ++index)
     {
         const auto& deviceIDDescriptors =
@@ -254,12 +256,32 @@ DeviceUpdaterInfos UpdateManager::associatePkgToDevices(
                     }
                     continue;
                 }
-                deviceUpdaterInfos.emplace_back(std::make_pair(eid, index));
                 const auto& applicableComponents =
                     std::get<pkg::ApplicableComponents>(
                         fwDeviceIDRecords[index]);
+                if (applicableComponents.empty())
+                {
+                    emptyRecordEids.insert(eid);
+                    continue;
+                }
+                deviceUpdaterInfos.emplace_back(std::make_pair(eid, index));
                 totalNumComponentUpdates += applicableComponents.size();
             }
+        }
+    }
+
+    // DeviceUpdater needs at least one component to update, so skip an
+    // endpoint when none of its matching records has applicable components
+    for (const auto eid : emptyRecordEids)
+    {
+        if (std::ranges::none_of(
+                deviceUpdaterInfos,
+                [eid](const auto& info) { return info.first == eid; }) &&
+            skippedEids.insert(eid).second)
+        {
+            error(
+                "Skipping endpoint ID {EID} matching the package: no matching firmware device ID record has applicable components.",
+                "EID", eid);
         }
     }
     return deviceUpdaterInfos;

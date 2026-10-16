@@ -275,6 +275,26 @@ void PackageParser::parse(const std::vector<uint8_t>& pkgHdr)
         throw InternalFailure();
     }
 
+    // Every applicable component index must reference componentImageInfos.
+    for (size_t recordIndex = 0; recordIndex < fwDeviceIDRecords.size();
+         ++recordIndex)
+    {
+        const auto& record = fwDeviceIDRecords[recordIndex];
+        const auto& componentsList =
+            std::get<pkg::ApplicableComponents>(record);
+        for (const auto& componentIndex : componentsList)
+        {
+            if (componentIndex >= componentImageInfos.size())
+            {
+                error(
+                    "Applicable component index '{INDEX}' in firmware device ID record at index '{RECORD_INDEX}' is out of bounds (component count '{COUNT}')",
+                    "INDEX", componentIndex, "RECORD_INDEX", recordIndex,
+                    "COUNT", componentImageInfos.size());
+                throw InternalFailure();
+            }
+        }
+    }
+
     if (offset + sizeof(pkg::PackageHeaderChecksum) != pkgHeaderSize)
     {
         error("Failed to parse package header of size '{PKG_HDR_SIZE}'",
