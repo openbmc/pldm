@@ -27,6 +27,17 @@ static constexpr const char* lookupEventLabel(
 int OemEventManager::processOemMetaEvent(
     pldm_tid_t tid, const uint8_t* eventData, size_t eventDataSize) const
 {
+    // Highest index read by handleSystemEvent/handleUnifiedBIOSEvent (13) plus
+    // one
+    constexpr size_t metaEventMinSize = 14;
+    if (eventDataSize < metaEventMinSize)
+    {
+        lg2::error(
+            "OEM Meta event data too short: {SIZE} bytes, expected at least {MIN}",
+            "SIZE", eventDataSize, "MIN", metaEventMinSize);
+        return PLDM_ERROR_INVALID_LENGTH;
+    }
+
     RecordType recordType = static_cast<RecordType>(eventData[0]);
     std::string errorLog;
     switch (recordType)
@@ -69,27 +80,31 @@ int OemEventManager::processOemMetaEvent(
                                             "RAW_EVENT", rawLog));
     }
 
-    return 0;
+    return PLDM_SUCCESS;
 }
 
 int OemEventManager::handleOemEvent(
     const pldm_msg* request, size_t payloadLength, uint8_t /* formatVersion */,
     pldm_tid_t tid, size_t eventDataOffset) const
 {
+    if (eventDataOffset > payloadLength)
+    {
+        lg2::error(
+            "OEM Meta event data offset {OFFSET} exceeds payload length {LEN}",
+            "OFFSET", eventDataOffset, "LEN", payloadLength);
+        return PLDM_ERROR_INVALID_LENGTH;
+    }
+
+    auto eventDataSize = payloadLength - eventDataOffset;
     auto eventData =
         reinterpret_cast<const uint8_t*>(request->payload) + eventDataOffset;
-    auto eventDataSize = payloadLength - eventDataOffset;
     if (!pldm::oem_meta::checkMetaIana(tid))
     {
         lg2::error("Receive OEM Meta event from not Meta specific device");
         return PLDM_ERROR;
     }
-    if (!processOemMetaEvent(tid, eventData, eventDataSize))
-    {
-        return PLDM_ERROR;
-    }
 
-    return PLDM_SUCCESS;
+    return processOemMetaEvent(tid, eventData, eventDataSize);
 }
 
 void OemEventManager::handleSystemEvent(const uint8_t* eventData,
