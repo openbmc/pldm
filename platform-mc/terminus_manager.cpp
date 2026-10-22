@@ -371,7 +371,8 @@ exec::task<int> TerminusManager::initMctpTerminus(const MctpInfo& mctpInfo)
     std::shared_ptr<Terminus> terminus;
     try
     {
-        terminus = std::make_shared<Terminus>(tid, supportedTypes, event);
+        terminus =
+            std::make_shared<Terminus>(tid, supportedTypes, event, *this);
         termini[tid] = terminus;
     }
     catch (const sdbusplus::exception_t& e)
