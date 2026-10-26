@@ -123,11 +123,11 @@ using SoftwareName = std::string;
 // Component information
 using CompClassification = uint16_t;
 using CompIdentifier = uint16_t;
-using SoftwareIdentifier = std::pair<eid, CompIdentifier>;
+using SoftwareIdentifier = std::pair<PeerId, CompIdentifier>;
 using CompKey = std::pair<CompClassification, CompIdentifier>;
 using CompClassificationIndex = uint8_t;
 using ComponentInfo = std::map<CompKey, CompClassificationIndex>;
-using ComponentInfoMap = std::unordered_map<eid, ComponentInfo>;
+using ComponentInfoMap = std::unordered_map<PeerId, ComponentInfo>;
 
 namespace base
 {
@@ -148,8 +148,9 @@ using DownstreamDeviceIndex = uint16_t;
 using DownstreamDeviceInfo =
     std::unordered_map<DownstreamDeviceIndex, base::Descriptors>;
 
-using DescriptorMap = std::unordered_map<eid, base::Descriptors>;
-using DownstreamDescriptorMap = std::unordered_map<eid, DownstreamDeviceInfo>;
+using DescriptorMap = std::unordered_map<PeerId, base::Descriptors>;
+using DownstreamDescriptorMap =
+    std::unordered_map<PeerId, DownstreamDeviceInfo>;
 
 namespace pkg
 {

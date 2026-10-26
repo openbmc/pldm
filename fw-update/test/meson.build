@@ -12,7 +12,7 @@ test_deps = [
 
 fw_update_test_lib = static_library(
     'fw_update_test_common',
-    fw_update_sources,
+    [fw_update_sources, '../../requester/endpoint_registry.cpp'],
     implicit_include_directories: false,
     include_directories: '../../pldmd',
     dependencies: test_deps,
