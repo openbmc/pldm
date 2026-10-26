@@ -21,7 +21,7 @@ class TestUpdateManager : public UpdateManagerBase
   public:
     using UpdateManagerBase::UpdateManagerBase;
 
-    MOCK_METHOD(void, updateDeviceCompletion, (mctp_eid_t, bool), (override));
+    MOCK_METHOD(void, updateDeviceCompletion, (PeerId, bool), (override));
     void updateActivationProgress() override {}
     void activatePackage() override {}
     void resetActivationState() override {}
@@ -250,21 +250,22 @@ TEST_F(DeviceUpdaterTest, RejectUnexpectedDeviceRequest)
 
 TEST_F(DeviceUpdaterTest, CompInfoOutlivesInventoryEntry)
 {
-    constexpr mctp_eid_t eid = 1;
+    constexpr PeerId peer = 1;
     auto event = sdeventplus::Event::get_default();
     TestInstanceIdDb instanceIdDb;
     requester::Handler<requester::Request> reqHandler(
         nullptr, event, instanceIdDb, false, std::chrono::seconds(1), 2,
         std::chrono::milliseconds(100));
-    TestUpdateManager updateManager(event, reqHandler, instanceIdDb);
+    EndpointRegistry registry(std::make_unique<IdentityPeerIdPolicy>());
+    TestUpdateManager updateManager(event, reqHandler, instanceIdDb, registry);
 
     // Bind to the map-owned entry, as UpdateManager::processStream does
-    ComponentInfoMap componentInfoMap{{eid, compInfo}};
-    DeviceUpdater deviceUpdater(eid, package, fwDeviceIDRecord, compImageInfos,
-                                componentInfoMap.at(eid), 512, &updateManager);
+    ComponentInfoMap componentInfoMap{{peer, compInfo}};
+    DeviceUpdater deviceUpdater(peer, package, fwDeviceIDRecord, compImageInfos,
+                                componentInfoMap.at(peer), 512, &updateManager);
 
     // InventoryManager::removeFDs() erases the entry mid-update
-    componentInfoMap.erase(eid);
+    componentInfoMap.erase(peer);
 
     // A successful RequestUpdate response defers sendPassCompTableRequest
     constexpr std::array<uint8_t, sizeof(pldm_msg_hdr) +
@@ -272,7 +273,7 @@ TEST_F(DeviceUpdaterTest, CompInfoOutlivesInventoryEntry)
         requestUpdateResponse{0x00, 0x05, 0x10, 0x00, 0x00, 0x00, 0x00};
     auto responseMsg =
         reinterpret_cast<const pldm_msg*>(requestUpdateResponse.data());
-    deviceUpdater.requestUpdate(eid, responseMsg,
+    deviceUpdater.requestUpdate(peer, responseMsg,
                                 sizeof(pldm_request_update_resp));
 
     // The deferred request preparation reads the component info; it must not
@@ -365,24 +366,25 @@ TEST_F(DeviceUpdaterTest, PaddedLastChunkCompletesTransferProgress)
 
 TEST_F(DeviceUpdaterTest, ActivationNotRequired)
 {
-    constexpr mctp_eid_t eid = 1;
+    constexpr PeerId peer = 1;
     auto event = sdeventplus::Event::get_default();
     TestInstanceIdDb instanceIdDb;
     requester::Handler<requester::Request> reqHandler(
         nullptr, event, instanceIdDb, false, std::chrono::seconds(1), 2,
         std::chrono::milliseconds(100));
-    testing::StrictMock<TestUpdateManager> updateManager(event, reqHandler,
-                                                         instanceIdDb);
-    DeviceUpdater deviceUpdater(eid, package, fwDeviceIDRecord, compImageInfos,
+    EndpointRegistry registry(std::make_unique<IdentityPeerIdPolicy>());
+    testing::StrictMock<TestUpdateManager> updateManager(
+        event, reqHandler, instanceIdDb, registry);
+    DeviceUpdater deviceUpdater(peer, package, fwDeviceIDRecord, compImageInfos,
                                 compInfo, 512, &updateManager);
 
     // A device that needs no activation completes the update successfully
-    EXPECT_CALL(updateManager, updateDeviceCompletion(eid, true)).Times(1);
+    EXPECT_CALL(updateManager, updateDeviceCompletion(peer, true)).Times(1);
     constexpr std::array<uint8_t, sizeof(pldm_msg_hdr) + 1>
         activateFirmwareResp{0x0E, 0x05, PLDM_ACTIVATE_FIRMWARE,
                              PLDM_FWUP_ACTIVATION_NOT_REQUIRED};
     deviceUpdater.activateFirmware(
-        eid, reinterpret_cast<const pldm_msg*>(activateFirmwareResp.data()),
+        peer, reinterpret_cast<const pldm_msg*>(activateFirmwareResp.data()),
         activateFirmwareResp.size() - sizeof(pldm_msg_hdr));
     EXPECT_EQ(deviceUpdater.getProgress(), 100);
 }

@@ -105,9 +105,10 @@ void requestPLDMServiceName()
 static std::optional<Response> processRxMsg(
     const std::vector<uint8_t>& requestMsg, Invoker& invoker,
     requester::Handler<requester::Request>& handler,
-    fw_update::Manager* fwManager, pldm_tid_t tid)
+    fw_update::Manager* fwManager, const EndpointRegistry& registry,
+    pldm_tid_t tid)
 {
-    uint8_t eid = tid;
+    PeerId peer = tid;
 
     if (requestMsg.size() < sizeof(pldm_msg_hdr))
     {
@@ -140,16 +141,17 @@ static std::optional<Response> processRxMsg(
             }
             else
             {
-                response = fwManager->handleRequest(eid, hdrFields.command,
+                response = fwManager->handleRequest(peer, hdrFields.command,
                                                     request, requestLen);
             }
         }
         catch (const std::exception& e)
         {
             error(
-                "Failed to process request from endpoint ID '{EID}', error - {ERROR}",
-                "EID", eid, "ERROR", e, "TYPE", lg2::hex, hdrFields.pldm_type,
-                "COMMAND", lg2::hex, hdrFields.command);
+                "Failed to process request from endpoint '{ENDPOINT}', error - {ERROR}",
+                "ENDPOINT", registry.describe(peer), "ERROR", e, "TYPE",
+                lg2::hex, hdrFields.pldm_type, "COMMAND", lg2::hex,
+                hdrFields.command);
             response = CmdHandler::ccOnlyResponse(request, PLDM_ERROR);
         }
         return response;
@@ -158,7 +160,7 @@ static std::optional<Response> processRxMsg(
     {
         auto response = reinterpret_cast<const pldm_msg*>(hdr);
         size_t responseLen = requestMsg.size() - sizeof(struct pldm_msg_hdr);
-        handler.handleResponse(eid, hdrFields.instance, hdrFields.pldm_type,
+        handler.handleResponse(peer, hdrFields.instance, hdrFields.pldm_type,
                                hdrFields.command, response, responseLen);
     }
     return std::nullopt;
@@ -339,13 +341,14 @@ int main(int argc, char** argv)
 
     std::unique_ptr<fw_update::Manager> fwManager =
         std::make_unique<fw_update::Manager>(&dbusHandler, event, reqHandler,
-                                             instanceIdDb);
+                                             instanceIdDb, endpointRegistry);
     MctpDiscovery mctpDiscoveryHandler(
         bus,
         std::initializer_list<MctpDiscoveryHandlerIntf*>{fwManager.get(),
                                                          platformManager.get()},
         &endpointRegistry);
     auto callback = [verbose, &invoker, &reqHandler, &fwManager, &pldmTransport,
+                     &endpointRegistry,
                      TID](IO& io, int fd, uint32_t revents) mutable {
         if (revents & (POLLHUP | POLLERR))
         {
@@ -381,8 +384,9 @@ int main(int argc, char** argv)
                 printBuffer(Rx, requestMsgVec);
             }
             // process message and send response
-            auto response = processRxMsg(requestMsgVec, invoker, reqHandler,
-                                         fwManager.get(), TID);
+            auto response =
+                processRxMsg(requestMsgVec, invoker, reqHandler,
+                             fwManager.get(), endpointRegistry, TID);
             if (response.has_value())
             {
                 FlightRecorder::GetInstance().saveRecord(*response, true);
