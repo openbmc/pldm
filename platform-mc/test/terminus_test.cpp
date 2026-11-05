@@ -618,3 +618,54 @@ TEST(TerminusTest, parsePDRTestNoSensorPDR)
     auto sensorAuxNames = t1.getSensorAuxiliaryNames(1);
     EXPECT_EQ(nullptr, sensorAuxNames);
 }
+
+TEST(TerminusTest, parsePDRSkipsRecordsShorterThanHeader)
+{
+    auto event = sdeventplus::Event::get_default();
+    auto t1 = pldm::platform_mc::Terminus(
+        1, 1 << PLDM_BASE | 1 << PLDM_PLATFORM, event);
+
+    // Neither record has room for a PDR header.
+    t1.pdrs.emplace_back(std::vector<uint8_t>{});
+    t1.pdrs.emplace_back(std::vector<uint8_t>{0x1, 0x0, 0x0, 0x0, 0x1});
+    t1.parseTerminusPDRs();
+
+    // No PDRs have room for a header, so none are parsed.
+    // The terminus keeps its default name since no Entity Auxiliary Names PDR was found.
+    EXPECT_EQ("Terminus_1", t1.getTerminusName().value());
+}
+
+TEST(TerminusTest, parsePDRProcessesRecordAfterShortRecords)
+{
+    auto event = sdeventplus::Event::get_default();
+    auto t1 = pldm::platform_mc::Terminus(
+        1, 1 << PLDM_BASE | 1 << PLDM_PLATFORM, event);
+
+    // The first two records have no room for a PDR header.
+    t1.pdrs.emplace_back(std::vector<uint8_t>{});
+    t1.pdrs.emplace_back(std::vector<uint8_t>{0x1, 0x0, 0x0, 0x0, 0x1});
+
+    // Valid Entity Auxiliary Names PDR whose name resolves to "S0_1"
+    t1.pdrs.emplace_back(std::vector<uint8_t>{
+        0x1, 0x0, 0x0, 0x0,             // record handle
+        0x1,                             // PDRHeaderVersion
+        PLDM_ENTITY_AUXILIARY_NAMES_PDR, // PDRType
+        0x1, 0x0,                        // recordChangeNumber
+        0x11, 0x0,                       // dataLength
+        // Entity Auxiliary Names PDR Data
+        0x03,
+        0x80, // entityType system software
+        0x1, 0x0,  // Entity instance number = 1
+        0x0, 0x0,  // Overall system
+        0x0,       // shared Name Count one name only
+        0x01,      // nameStringCount
+        0x65, 0x6e, 0x00, 0x00,  // Language Tag "en"
+        0x53, 0x00, 0x30, 0x00, 0x00  // Entity Name "S0"
+    });
+
+    t1.parseTerminusPDRs();
+
+    // Despite bad PDRs before it, the valid record is still parsed.
+    // The terminus name confirms the state was not corrupted by malformed PDRs.
+    EXPECT_EQ("S0_1", t1.getTerminusName().value());
+}
