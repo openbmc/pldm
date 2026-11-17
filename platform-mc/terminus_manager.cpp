@@ -111,16 +111,8 @@ bool TerminusManager::unmapTid(const pldm_tid_t& tid)
         return false;
     }
     tidPool[tid] = false;
-
-    if (transportLayerTable.contains(tid))
-    {
-        transportLayerTable.erase(tid);
-    }
-
-    if (mctpInfoTable.contains(tid))
-    {
-        mctpInfoTable.erase(tid);
-    }
+    transportLayerTable.erase(tid);
+    mctpInfoTable.erase(tid);
 
     return true;
 }
