@@ -402,3 +402,81 @@ TEST(UpdateProgress, RejectInvalidTransfers)
     UpdateProgress empty(0);
     EXPECT_FALSE(empty.reportFwUpdate(0));
 }
+
+TEST_F(DeviceUpdaterTest, RetriedApplyCompleteDoesNotAdvanceTwice)
+{
+    std::get<pkg::ApplicableComponents>(fwDeviceIDRecord) = {0, 1, 2};
+    compImageInfos.push_back({10, 101, 0xFFFFFFFF, 0, 0, 140, 1024, "second"});
+    compImageInfos.push_back({10, 102, 0xFFFFFFFF, 0, 0, 141, 1024, "third"});
+    DeviceUpdater updater(9, package, fwDeviceIDRecord, compImageInfos,
+                          compInfo, 512, nullptr);
+    const std::array<uint8_t, 6> apply{0x83, 5, PLDM_APPLY_COMPLETE, 0, 0, 0};
+    const auto* request = reinterpret_cast<const pldm_msg*>(apply.data());
+    auto original = updater.completionResponse(PLDM_APPLY_COMPLETE, request, 3);
+    EXPECT_EQ(updater.completionResponse(PLDM_APPLY_COMPLETE, request, 3),
+              original);
+
+    const std::array<uint8_t, 11> data{
+        0x84, 5, PLDM_REQUEST_FIRMWARE_DATA, 0, 0, 0, 0, 32, 0, 0, 0};
+    auto response = updater.requestFwData(
+        reinterpret_cast<const pldm_msg*>(data.data()), 8);
+    ASSERT_EQ(response.size(), sizeof(pldm_msg_hdr) + 1 + 32);
+    std::array<uint8_t, 32> expected{};
+    package.clear();
+    package.seekg(140);
+    package.read(reinterpret_cast<char*>(expected.data()), expected.size());
+    EXPECT_TRUE(std::equal(expected.begin(), expected.end(),
+                           response.begin() + sizeof(pldm_msg_hdr) + 1));
+}
+
+TEST_F(DeviceUpdaterTest, TransferCompleteRetryReplaysBeforeDecoding)
+{
+    DeviceUpdater updater(9, package, fwDeviceIDRecord, compImageInfos,
+                          compInfo, 512, nullptr);
+    std::array<uint8_t, 4> bytes{0x83, PLDM_FWUP, PLDM_TRANSFER_COMPLETE, 0};
+    const auto* request = reinterpret_cast<const pldm_msg*>(bytes.data());
+    auto original =
+        updater.completionResponse(PLDM_TRANSFER_COMPLETE, request, 1);
+    ASSERT_EQ(original.size(), sizeof(pldm_msg_hdr) + 1);
+    ASSERT_EQ(original.back(), PLDM_SUCCESS);
+    EXPECT_EQ(updater.completionResponse(PLDM_TRANSFER_COMPLETE, request, 1),
+              original);
+
+    // A different payload length misses the cache and is decoded, which
+    // rejects the truncated request instead of replaying SUCCESS.
+    auto truncated =
+        updater.completionResponse(PLDM_TRANSFER_COMPLETE, request, 0);
+    ASSERT_EQ(truncated.size(), sizeof(pldm_msg_hdr) + 1);
+    EXPECT_EQ(truncated.back(), PLDM_ERROR_INVALID_DATA);
+    // A different IID must reach the decoder and reject the short payload.
+    bytes[0] = 0x84;
+    auto fresh = updater.completionResponse(PLDM_TRANSFER_COMPLETE, request, 0);
+    ASSERT_EQ(fresh.size(), sizeof(pldm_msg_hdr) + 1);
+    EXPECT_EQ(fresh.back(), PLDM_ERROR_INVALID_DATA);
+}
+
+TEST_F(DeviceUpdaterTest, VerifyCompleteRetryReplaysBeforeDecoding)
+{
+    DeviceUpdater updater(9, package, fwDeviceIDRecord, compImageInfos,
+                          compInfo, 512, nullptr);
+    std::array<uint8_t, 4> bytes{0x83, PLDM_FWUP, PLDM_VERIFY_COMPLETE, 0};
+    const auto* request = reinterpret_cast<const pldm_msg*>(bytes.data());
+    auto original =
+        updater.completionResponse(PLDM_VERIFY_COMPLETE, request, 1);
+    ASSERT_EQ(original.size(), sizeof(pldm_msg_hdr) + 1);
+    ASSERT_EQ(original.back(), PLDM_SUCCESS);
+    EXPECT_EQ(updater.completionResponse(PLDM_VERIFY_COMPLETE, request, 1),
+              original);
+
+    // A different payload length misses the cache and is decoded, which
+    // rejects the truncated request instead of replaying SUCCESS.
+    auto truncated =
+        updater.completionResponse(PLDM_VERIFY_COMPLETE, request, 0);
+    ASSERT_EQ(truncated.size(), sizeof(pldm_msg_hdr) + 1);
+    EXPECT_EQ(truncated.back(), PLDM_ERROR_INVALID_DATA);
+    // A different IID must reach the decoder and reject the short payload.
+    bytes[0] = 0x84;
+    auto fresh = updater.completionResponse(PLDM_VERIFY_COMPLETE, request, 0);
+    ASSERT_EQ(fresh.size(), sizeof(pldm_msg_hdr) + 1);
+    EXPECT_EQ(fresh.back(), PLDM_ERROR_INVALID_DATA);
+}

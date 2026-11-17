@@ -571,16 +571,15 @@ void DeviceUpdater::createRequestFwDataTimer()
 Response DeviceUpdater::handleRequest(uint8_t command, const pldm_msg* request,
                                       size_t payloadLength)
 {
+    completionCache.observe(command, request->hdr.instance_id);
     switch (command)
     {
         case PLDM_REQUEST_FIRMWARE_DATA:
             return requestFwData(request, payloadLength);
         case PLDM_TRANSFER_COMPLETE:
-            return transferComplete(request, payloadLength);
         case PLDM_VERIFY_COMPLETE:
-            return verifyComplete(request, payloadLength);
         case PLDM_APPLY_COMPLETE:
-            return applyComplete(request, payloadLength);
+            return completionResponse(command, request, payloadLength);
         default:
             return responder::CmdHandler::ccOnlyResponse(
                 request, PLDM_ERROR_UNSUPPORTED_PLDM_CMD);
@@ -862,6 +861,37 @@ Response DeviceUpdater::verifyComplete(const pldm_msg* request,
         return response;
     }
 
+    return response;
+}
+
+Response DeviceUpdater::completionResponse(
+    uint8_t command, const pldm_msg* request, size_t payloadLength)
+{
+    const auto received = CompletionCache::Clock::now();
+    if (auto response = completionCache.find(
+            command, request->hdr.instance_id, payloadLength, request->payload,
+            received))
+    {
+        return *response;
+    }
+
+    Response response;
+    switch (command)
+    {
+        case PLDM_TRANSFER_COMPLETE:
+            response = transferComplete(request, payloadLength);
+            break;
+        case PLDM_VERIFY_COMPLETE:
+            response = verifyComplete(request, payloadLength);
+            break;
+        case PLDM_APPLY_COMPLETE:
+            response = applyComplete(request, payloadLength);
+            break;
+        default:
+            return response;
+    }
+    completionCache.remember(command, request->hdr.instance_id, payloadLength,
+                             request->payload, response, received);
     return response;
 }
 

@@ -356,3 +356,25 @@ TEST_F(UpdateManagerCompInfoTest, skippedDeviceFailsUpdate)
     EXPECT_EQ(manager.activation->activation(),
               software::Activation::Activations::Failed);
 }
+
+TEST_F(UpdateManagerTest, CompletionRetryReplaysAndTruncationIsRejected)
+{
+    std::array<uint8_t, 4> bytes{0x83, PLDM_FWUP, PLDM_TRANSFER_COMPLETE, 0};
+    const auto* request = reinterpret_cast<const pldm_msg*>(bytes.data());
+    auto original =
+        updateManager.handleRequest(eid, PLDM_TRANSFER_COMPLETE, request, 1);
+    ASSERT_EQ(original.size(), sizeof(pldm_msg_hdr) + 1);
+    ASSERT_EQ(original.back(), PLDM_SUCCESS);
+
+    // A retry with the same payload is replayed without re-decoding.
+    EXPECT_EQ(
+        updateManager.handleRequest(eid, PLDM_TRANSFER_COMPLETE, request, 1),
+        original);
+
+    // A different payload length misses the cache and is decoded, which
+    // rejects the truncated request instead of replaying SUCCESS.
+    auto truncated =
+        updateManager.handleRequest(eid, PLDM_TRANSFER_COMPLETE, request, 0);
+    ASSERT_EQ(truncated.size(), sizeof(pldm_msg_hdr) + 1);
+    EXPECT_EQ(truncated.back(), PLDM_ERROR_INVALID_DATA);
+}

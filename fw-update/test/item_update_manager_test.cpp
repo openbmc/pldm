@@ -131,3 +131,31 @@ TEST_F(ItemUpdateManagerTest, activationProgressRestartsAfterTeardown)
     EXPECT_EQ(response[sizeof(pldm_msg_hdr)], PLDM_SUCCESS);
     EXPECT_EQ(progressOf(manager)->progress(), 48);
 }
+
+TEST_F(ItemUpdateManagerTest, CompletionRetryReplaysThroughItemPath)
+{
+    ItemUpdateManager manager(eid, event, handler, instanceIdDb, objPath, "sw",
+                              descriptors, componentInfo);
+    startUpdate(manager);
+    ASSERT_NE(progressOf(manager), nullptr);
+
+    std::array<uint8_t, sizeof(pldm_msg_hdr) + 1> bytes{0x83, PLDM_FWUP,
+                                                        PLDM_TRANSFER_COMPLETE,
+                                                        0};
+    const auto* request = reinterpret_cast<const pldm_msg*>(bytes.data());
+    auto original =
+        manager.handleRequest(eid, PLDM_TRANSFER_COMPLETE, request, 1);
+    ASSERT_EQ(original.size(), sizeof(pldm_msg_hdr) + 1);
+    ASSERT_EQ(original.back(), PLDM_SUCCESS);
+
+    // A retry with the same payload is replayed without re-decoding.
+    EXPECT_EQ(manager.handleRequest(eid, PLDM_TRANSFER_COMPLETE, request, 1),
+              original);
+
+    // A different payload length misses the cache and is decoded, which
+    // rejects the truncated request instead of replaying SUCCESS.
+    auto truncated =
+        manager.handleRequest(eid, PLDM_TRANSFER_COMPLETE, request, 0);
+    ASSERT_EQ(truncated.size(), sizeof(pldm_msg_hdr) + 1);
+    EXPECT_EQ(truncated.back(), PLDM_ERROR_INVALID_DATA);
+}

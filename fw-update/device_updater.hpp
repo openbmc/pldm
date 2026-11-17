@@ -1,6 +1,7 @@
 #pragma once
 
 #include "common/types.hpp"
+#include "completion_cache.hpp"
 
 #include <libpldm/base.h>
 #include <linux/mctp.h>
@@ -274,6 +275,11 @@ class DeviceUpdater
      */
     Response applyComplete(const pldm_msg* request, size_t payloadLength);
 
+    /** Replay successfully handled completion requests before invoking the
+     *  completion handler. */
+    Response completionResponse(uint8_t command, const pldm_msg* request,
+                                size_t payloadLength);
+
     /** @brief Handler for ActivateFirmware command response
      *
      *  The response of the ActivateFirmware is processed and will update the
@@ -430,6 +436,8 @@ class DeviceUpdater
      *        the device level
      */
     bool activationComplete;
+
+    CompletionCache completionCache;
 };
 
 } // namespace fw_update
