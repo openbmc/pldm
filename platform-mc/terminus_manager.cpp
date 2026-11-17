@@ -18,8 +18,9 @@ std::optional<MctpInfo> TerminusManager::toMctpInfo(const pldm_tid_t& tid)
         return std::nullopt;
     }
 
-    if ((!this->transportLayerTable.contains(tid)) ||
-        (this->transportLayerTable[tid] != SupportedTransportLayer::MCTP))
+    auto transportIt = transportLayerTable.find(tid);
+    if (transportIt == transportLayerTable.end() ||
+        transportIt->second != SupportedTransportLayer::MCTP)
     {
         return std::nullopt;
     }
@@ -667,16 +668,6 @@ exec::task<int> TerminusManager::sendRecvPldmMsg(
      * tidPool[i] always exist
      */
     if (!tidPool[tid])
-    {
-        co_return PLDM_ERROR_NOT_READY;
-    }
-
-    if (!transportLayerTable.contains(tid))
-    {
-        co_return PLDM_ERROR_NOT_READY;
-    }
-
-    if (transportLayerTable[tid] != SupportedTransportLayer::MCTP)
     {
         co_return PLDM_ERROR_NOT_READY;
     }
