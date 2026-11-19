@@ -3,11 +3,15 @@
 #include "item_update_manager.hpp"
 #include "update_manager.hpp"
 
+class InventoryManagerTest;
+
 namespace pldm::fw_update
 {
 
 class AggregateUpdateManager : public UpdateManager
 {
+    friend class ::InventoryManagerTest;
+
   public:
     AggregateUpdateManager() = delete;
     AggregateUpdateManager(const AggregateUpdateManager&) = delete;
