@@ -8,6 +8,7 @@
 #include <phosphor-logging/lg2.hpp>
 
 #include <algorithm>
+#include <cctype>
 #include <map>
 #include <string>
 #include <vector>
@@ -447,7 +448,11 @@ std::string MctpDiscovery::getNameFromProperties(
         error("Missing name property");
         return "";
     }
-    return std::get<std::string>(properties.at("Name"));
+    auto name = std::get<std::string>(properties.at("Name"));
+    // Object paths are built from the name, so map it as entity-manager does
+    std::ranges::replace_if(
+        name, [](unsigned char c) { return !std::isalnum(c); }, '_');
+    return name;
 }
 
 std::string MctpDiscovery::constructMctpReactorObjectPath(

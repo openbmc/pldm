@@ -241,7 +241,8 @@ class MctpDiscovery
     /** @brief An internal helper function to get the name property from the
      * properties
      * @param[in] properties - the properties of the D-Bus object
-     * @return the name property
+     * @return the name property, each character other than an ASCII letter
+     *         or digit replaced by '_'
      */
     std::string getNameFromProperties(const utils::PropertyMap& properties);
 

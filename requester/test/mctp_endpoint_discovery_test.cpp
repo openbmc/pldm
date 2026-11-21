@@ -157,7 +157,7 @@ TEST(MctpEndpointDiscoveryTest, goodSearchConfigurationFor)
     pldm::utils::PropertyMap mockGetI2CTargetPropertiesResponse{
         {"Address", uint64_t(0x1)},
         {"Bus", uint64_t(0)},
-        {"Name", std::string("MockedDevice")}};
+        {"Name", std::string("Mocked Device-1")}};
 
     EXPECT_CALL(mockedDbusHandler, getDbusPropertiesVariant(_, _, _))
         .WillOnce(testing::Return(mockGetI2CTargetPropertiesResponse));
@@ -174,7 +174,7 @@ TEST(MctpEndpointDiscoveryTest, goodSearchConfigurationFor)
     TestMctpDiscovery::searchConfigurationFor(*mctpDiscoveryHandler,
                                               mockedDbusHandler, mctpInfo);
     EXPECT_EQ(std::get<4>(mctpInfo),
-              std::optional<std::string>("MockedDevice"));
+              std::optional<std::string>("Mocked_Device_1"));
     auto configuration =
         TestMctpDiscovery::getConfigurations(*mctpDiscoveryHandler);
     EXPECT_EQ(configuration.size(), 1);
