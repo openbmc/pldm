@@ -83,11 +83,12 @@ class UpdateProgress
 
     /** @brief called when servicing RequestFirmwareData commands
      *
-     * @param[in] amountUpdated the length of firmware transmitted, in bytes
+     * @param[in] offset the offset of the firmware transmitted, in bytes
+     * @param[in] length the length of firmware transmitted, in bytes
      * @return nothing if the amount was counted, otherwise the error message
      */
     [[nodiscard]] std::expected<void, std::string_view> reportFwUpdate(
-        uint32_t amountUpdated);
+        uint32_t offset, uint32_t length);
 
     /** @brief get the progress as a percentage of this component
      *
@@ -112,7 +113,7 @@ class UpdateProgress
      */
     uint32_t totalSize;
     /**
-     * @brief the total number of bytes sent
+     * @brief the end of the furthest firmware data sent, in bytes
      */
     uint32_t totalUpdated;
     /**

@@ -10,6 +10,7 @@
 
 #include <phosphor-logging/lg2.hpp>
 
+#include <algorithm>
 #include <functional>
 
 PHOSPHOR_LOG2_USING;
@@ -60,21 +61,11 @@ void UpdateProgress::updateState(state newState)
 }
 
 std::expected<void, std::string_view> UpdateProgress::reportFwUpdate(
-    uint32_t amountUpdated)
+    uint32_t offset, uint32_t length)
 {
     if (currentState != state::Update)
     {
         return std::unexpected("invalid state of device for update");
-    }
-
-    if (amountUpdated > totalSize)
-    {
-        return std::unexpected("transfer length exceeds component size");
-    }
-
-    if (amountUpdated + totalUpdated > totalSize)
-    {
-        return std::unexpected("transfer exceeds bytes left in component");
     }
 
     if (totalSize == 0)
@@ -82,7 +73,9 @@ std::expected<void, std::string_view> UpdateProgress::reportFwUpdate(
         return std::unexpected("invalid component size for update");
     }
 
-    totalUpdated += amountUpdated;
+    // The FD can request the same data again, so count how far it has read
+    const auto end = std::min<uint64_t>(uint64_t{offset} + length, totalSize);
+    totalUpdated = std::max(totalUpdated, static_cast<uint32_t>(end));
     progress = static_cast<uint8_t>(std::floor(
         1.0 * componentXferProgressPercent * totalUpdated / totalSize));
     return {};
@@ -676,7 +669,7 @@ Response DeviceUpdater::requestFwData(const pldm_msg* request,
         // technically this should never happen, as its an invariant
         // but check to prefer a failed fw update over a pldm crash
         const auto reported =
-            progress[componentIndex].reportFwUpdate(dataBytes);
+            progress[componentIndex].reportFwUpdate(offset, dataBytes);
         if (!reported)
         {
             error(
