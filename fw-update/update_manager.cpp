@@ -1,6 +1,7 @@
 #include "update_manager.hpp"
 
 #include "activation.hpp"
+#include "common/invariant.hpp"
 #include "common/utils.hpp"
 #include "package_parser.hpp"
 #include "pldmd/handler.hpp"
@@ -9,7 +10,6 @@
 #include <phosphor-logging/lg2.hpp>
 #include <sdeventplus/source/event.hpp>
 
-#include <cassert>
 #include <filesystem>
 #include <fstream>
 #include <string>
@@ -203,7 +203,8 @@ void UpdateManager::processStream(std::istream& package, uintmax_t packageSize)
             fwDeviceIDRecords[deviceUpdaterInfo.second];
         auto search = componentInfoMap.find(deviceUpdaterInfo.first);
         // associatePkgToDevices only returns EIDs with non-empty comp info
-        assert(search != componentInfoMap.end());
+        requireInvariant(search != componentInfoMap.end(),
+                         "associated endpoint has no component information");
         deviceUpdaterMap.emplace(
             deviceUpdaterInfo.first,
             std::make_unique<DeviceUpdater>(
