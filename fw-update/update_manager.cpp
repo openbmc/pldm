@@ -108,7 +108,7 @@ int UpdateManager::processPackage(const std::filesystem::path& packageFilePath)
     }
 }
 
-std::string UpdateManager::processFd(int fd)
+std::string UpdateManager::processFd(int fd, bool forceUpdate)
 {
     // The mapping stays valid after the D-Bus message closes fd
     struct stat sb{};
@@ -147,14 +147,15 @@ std::string UpdateManager::processFd(int fd)
     auto stream =
         std::make_unique<std::ispanstream>(map->getChars(), std::ios::binary);
     // If processStreamDefer throws, the locals unmap the package
-    auto softwarePath = processStreamDefer(*stream, map->getSize());
+    auto softwarePath =
+        processStreamDefer(*stream, map->getSize(), forceUpdate);
     packageMap = std::move(map);
     packageStream = std::move(stream);
     return softwarePath;
 }
 
-std::string UpdateManager::processStreamDefer(std::istream& package,
-                                              uintmax_t packageSize)
+std::string UpdateManager::processStreamDefer(
+    std::istream& package, uintmax_t packageSize, bool forceUpdate)
 {
     auto swId = getSwId();
     objPath = swRootPath + swId;
@@ -166,6 +167,8 @@ std::string UpdateManager::processStreamDefer(std::istream& package,
             "No devices discovered, cannot process the PLDM fw update package.");
         throw Unavailable();
     }
+
+    this->forceUpdate = forceUpdate;
 
     updateDeferHandler = std::make_unique<sdeventplus::source::Defer>(
         event, [this, &package, packageSize](sdeventplus::source::EventBase&) {
@@ -473,6 +476,7 @@ void UpdateManager::resetActivationState()
     objPath.clear();
     releasePackage();
     totalNumComponentUpdates = 0;
+    forceUpdate = false;
 }
 
 void UpdateManager::releasePackage()

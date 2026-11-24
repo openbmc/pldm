@@ -80,6 +80,14 @@ class UpdateManagerBase
     Event& event;               //!< reference to PLDM daemon's main event loop
     pldm::requester::Handler<pldm::requester::Request>& handler;
     InstanceIdDb& instanceIdDb; //!< reference to an InstanceIdDb
+
+    /** @brief Force update flag from the StartUpdate D-Bus method. When set,
+     *         the ForceUpdate bit in UpdateOptionFlags of the UpdateComponent
+     *         request is set for every component, instructing the firmware
+     *         device to update a component even if the component image is
+     *         identical to the active image.
+     */
+    bool forceUpdate = false;
 };
 
 class UpdateManager : public UpdateManagerBase
@@ -137,10 +145,13 @@ class UpdateManager : public UpdateManagerBase
      *         its processing
      *
      *  @param[in] fd - Package file descriptor owned by the caller
+     *  @param[in] forceUpdate - Instruct the firmware device to update the
+     *                           components even if the component image is
+     *                           identical to the active image
      *
      *  @return Object path of the created Software object as a string
      */
-    std::string processFd(int fd);
+    std::string processFd(int fd, bool forceUpdate = false);
 
     /** @brief Process the firmware update package
      *
@@ -155,11 +166,15 @@ class UpdateManager : public UpdateManagerBase
      *
      *  @param[in] packageStream - Stream of the firmware update package
      *  @param[in] packageSize - Size of the firmware update package
+     *  @param[in] forceUpdate - Instruct the firmware device to update the
+     *                           components even if the component image is
+     *                           identical to the active image
      *
      *  @return Object path of the created Software object as a string
      */
     std::string processStreamDefer(std::istream& packageStream,
-                                   uintmax_t packageSize);
+                                   uintmax_t packageSize,
+                                   bool forceUpdate = false);
 
     void updateDeviceCompletion(mctp_eid_t eid, bool status) override;
 
