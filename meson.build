@@ -294,6 +294,7 @@ executable(
     'platform-mc/dbus_to_terminus_effecters.cpp',
     'platform-mc/entity.cpp',
     'platform-mc/entity_manager.cpp',
+    'platform-mc/state_set.cpp',
     oem_files,
     'requester/mctp_endpoint_discovery.cpp',
     implicit_include_directories: false,
