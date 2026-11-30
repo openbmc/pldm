@@ -637,3 +637,46 @@ TEST_F(StateEffecterManagerTest, setStateEffecterRejectsBusyEffecterTest)
 
     EXPECT_TRUE(mockTerminusManager.sentRequests.empty());
 }
+
+TEST_F(StateEffecterManagerTest, setStateEffecterStateReturnsCompletionTest)
+{
+    discoverTerminus();
+    auto effecter = makeStateEffecter(tid, 0x5, PLDM_NO_INIT);
+    effecter->getterActive = false;
+
+    SetStateResp resp{0x0, 0x02, PLDM_SET_STATE_EFFECTER_STATES,
+                      PLDM_ERROR_NOT_READY};
+    EXPECT_EQ(PLDM_SUCCESS,
+              mockTerminusManager.enqueueResponse(
+                  std::start_lifetime_as<pldm_msg>(resp.data()), sizeof(resp)));
+
+    auto res =
+        stdexec::sync_wait(sensorManager.setStateEffecterState(effecter, 1, 2));
+    ASSERT_TRUE(res.has_value());
+    EXPECT_EQ(PLDM_ERROR_NOT_READY, std::get<0>(res.value()));
+
+    ASSERT_EQ(1, mockTerminusManager.sentRequests.size());
+    EXPECT_EQ(PLDM_SET_STATE_EFFECTER_STATES, sentCommand(0));
+    EXPECT_FALSE(effecter->setterActive);
+    EXPECT_TRUE(effecter->getterActive);
+}
+
+TEST_F(StateEffecterManagerTest, setStateEffecterStateRejectsRequestTest)
+{
+    discoverTerminus();
+    auto effecter = makeStateEffecter(tid, 0x5, PLDM_NO_INIT);
+
+    auto res =
+        stdexec::sync_wait(sensorManager.setStateEffecterState(effecter, 0, 1));
+    ASSERT_TRUE(res.has_value());
+    EXPECT_EQ(PLDM_ERROR_NOT_READY, std::get<0>(res.value()));
+
+    effecter->getterActive = false;
+    res =
+        stdexec::sync_wait(sensorManager.setStateEffecterState(effecter, 0, 3));
+    ASSERT_TRUE(res.has_value());
+    EXPECT_EQ(PLDM_ERROR_INVALID_DATA, std::get<0>(res.value()));
+
+    EXPECT_TRUE(mockTerminusManager.sentRequests.empty());
+    EXPECT_FALSE(effecter->setterActive);
+}
