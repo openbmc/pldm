@@ -1,6 +1,7 @@
 #pragma once
 
 #include "libpldmresponder/platform.hpp"
+#include "oem/nvidia/diag_event.hpp"
 #include "platform-mc/manager.hpp"
 
 namespace pldm
@@ -39,7 +40,9 @@ class OemNVIDIA
     /** @brief Method for creating OEM event handlers
      *
      *  This method registers handlers for backwards compatibility with
-     *  event class 0xFA (legacy CPER event class before DSP0248 V1.3.0)
+     *  event class 0xFA (legacy CPER event class before DSP0248 V1.3.0),
+     *  and for the diagnostic events 0xF0 and 0xF1 which a terminus sends
+     *  when a collection sets its diagnostic data effecters
      */
     void createOemEventHandler(responder::platform::Handler* platformHandler,
                                platform_mc::Manager* platformManager)
@@ -68,7 +71,38 @@ class OemNVIDIA
                 return platformManager->handlePolledCperEvent(
                     tid, eventId, eventData, eventDataSize);
             }});
+
+        for (auto eventClass :
+             {errorCounterEventClass, pcieTelemetryEventClass})
+        {
+            platformHandler->registerEventHandlers(
+                eventClass,
+                {[this,
+                  eventClass](const pldm_msg* request, size_t payloadLength,
+                              uint8_t /* formatVersion */, uint8_t tid,
+                              size_t eventDataOffset) {
+                    if (payloadLength < eventDataOffset)
+                    {
+                        return static_cast<int>(PLDM_ERROR_INVALID_LENGTH);
+                    }
+                    return diagEvents.handleEvent(
+                        tid, eventClass, request->payload + eventDataOffset,
+                        payloadLength - eventDataOffset);
+                }});
+
+            platformManager->registerPolledEventHandler(
+                eventClass,
+                {[this,
+                  eventClass](pldm_tid_t tid, uint16_t /* eventId */,
+                              const uint8_t* eventData, size_t eventDataSize) {
+                    return diagEvents.handleEvent(tid, eventClass, eventData,
+                                                  eventDataSize);
+                }});
+        }
     }
+
+    /** @brief Routes the diagnostic events to the running collections */
+    DiagEvents diagEvents;
 };
 
 } // namespace oem_nvidia
