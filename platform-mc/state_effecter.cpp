@@ -2,8 +2,6 @@
 
 #include <phosphor-logging/lg2.hpp>
 
-#include <algorithm>
-
 PHOSPHOR_LOG2_USING;
 
 namespace pldm
@@ -21,17 +19,24 @@ StateEffecter::StateEffecter(pldm_tid_t tid,
         const auto stateSetId = componentInfo.first;
         StateSetBase* stateSet = nullptr;
 
-        if (!isWritableStateSet(stateSetId))
+        if (!this->stateSets)
         {
             lg2::info(
-                "Terminus ID {TID}: Skip state set {STATESETID} of state effecter {EFFECTERID} - no writable D-Bus property.",
+                "Terminus ID {TID}: Do not expose state set {STATESETID} of state effecter {EFFECTERID} - no D-Bus object for its entity.",
+                "TID", tid, "STATESETID", stateSetId, "EFFECTERID",
+                this->info->pdr.effecter_id);
+        }
+        else if (!isWritableStateSet(stateSetId))
+        {
+            lg2::info(
+                "Terminus ID {TID}: Do not expose state set {STATESETID} of state effecter {EFFECTERID} - no writable D-Bus property.",
                 "TID", tid, "STATESETID", stateSetId, "EFFECTERID",
                 this->info->pdr.effecter_id);
         }
         else if (this->stateSets->isEffecterStateSet(stateSetId))
         {
             lg2::error(
-                "Terminus ID {TID}: Skip state set {STATESETID} of state effecter {EFFECTERID} - another state effecter controls it on {PATH}.",
+                "Terminus ID {TID}: Do not expose state set {STATESETID} of state effecter {EFFECTERID} - another state effecter controls it on {PATH}.",
                 "TID", tid, "STATESETID", stateSetId, "EFFECTERID",
                 this->info->pdr.effecter_id, "PATH",
                 this->stateSets->getPath());
@@ -47,13 +52,6 @@ StateEffecter::StateEffecter(pldm_tid_t tid,
 
         componentStateSets.emplace_back(stateSet);
     }
-}
-
-bool StateEffecter::hasExposedOffset() const
-{
-    return std::ranges::any_of(
-        componentStateSets,
-        [](const StateSetBase* stateSet) { return stateSet != nullptr; });
 }
 
 StateSetBase* StateEffecter::getStateSet(uint8_t offset) const

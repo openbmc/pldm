@@ -247,7 +247,7 @@ class Terminus
      *  @param[in] id - effecter ID
      *
      *  @return state effecter object, nullptr when the terminus has no state
-     *          effecter with an exposed effecter offset of that ID
+     *          effecter of that ID
      */
     std::shared_ptr<StateEffecter> getStateEffecterObject(EffecterID id);
 
@@ -360,9 +360,7 @@ class Terminus
 
     /** @brief Construct the StateEffecter class of every state effecter of
      *         the terminus, recording the state sets which the state
-     *         effecters control on each entity D-Bus object. A state
-     *         effecter whose entity has no D-Bus object, or which exposes no
-     *         effecter offset, is not constructed.
+     *         effecters control on each entity D-Bus object
      */
     void addStateEffecters();
 
