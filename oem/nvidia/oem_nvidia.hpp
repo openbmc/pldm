@@ -1,6 +1,7 @@
 #pragma once
 
 #include "libpldmresponder/platform.hpp"
+#include "oem/nvidia/diag_dump.hpp"
 #include "oem/nvidia/diag_event.hpp"
 #include "platform-mc/manager.hpp"
 
@@ -31,9 +32,17 @@ class OemNVIDIA
      * @param[in] platformManager - Platform Manager
      */
     explicit OemNVIDIA(responder::platform::Handler* platformHandler,
-                       platform_mc::Manager* platformManager)
+                       platform_mc::Manager* platformManager) :
+        diagDumps(*platformManager, diagEvents)
     {
         createOemEventHandler(platformHandler, platformManager);
+
+        /* Publish Dump.Create on the entities which can send diagnostic
+         * data, once the effecters of their terminus are known
+         */
+        platformManager->registerOEMPollMethod([this](pldm_tid_t tid) {
+            return diagDumps.addDumps(tid);
+        });
     }
 
   private:
@@ -103,6 +112,9 @@ class OemNVIDIA
 
     /** @brief Routes the diagnostic events to the running collections */
     DiagEvents diagEvents;
+
+    /** @brief Dump.Create of the entities which can send diagnostic data */
+    DiagDumps diagDumps;
 };
 
 } // namespace oem_nvidia
