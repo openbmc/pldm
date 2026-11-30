@@ -7,6 +7,7 @@
 
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <utility>
 #include <vector>
 
@@ -97,6 +98,13 @@ class StateEffecter
      */
     StateSetBase* getStateSet(uint8_t offset) const;
 
+    /** @brief The getter to return the state set ID of an effecter offset,
+     *         nullopt when the effecter has no such effecter offset
+     *
+     *  @param[in] offset - effecter offset of the composite effecter
+     */
+    std::optional<StateSetId> getStateSetId(uint8_t offset) const;
+
     /** @brief Whether a state is one of the possible states which the PDR
      *         lists for an effecter offset
      *
@@ -179,6 +187,20 @@ class StateEffecter
      *         exposed. The interfaces are owned by stateSets.
      */
     std::vector<StateSetBase*> componentStateSets;
+};
+
+/** @struct StateEffecterOffset
+ *
+ *  One composite effecter of a state effecter, identified by its effecter
+ *  offset.
+ */
+struct StateEffecterOffset
+{
+    /** @brief The state effecter */
+    std::shared_ptr<StateEffecter> effecter;
+
+    /** @brief Effecter offset of the composite effecter */
+    uint8_t offset;
 };
 
 } // namespace platform_mc

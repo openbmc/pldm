@@ -77,6 +77,23 @@ class SensorManager
         return it->second;
     };
 
+    /** @brief Set the state of one composite effecter of a state effecter
+     *         and restart the getter of the effecter once the command
+     *         completes
+     *
+     *  @param[in] effecter - the state effecter
+     *  @param[in] offset - effecter offset of the composite effecter
+     *  @param[in] state - the requested state
+     *  @return coroutine return_value - PLDM_ERROR_INVALID_DATA when the
+     *          state is not a possible state of the effecter offset,
+     *          PLDM_ERROR_NOT_READY when the setter or the getter of the
+     *          effecter is active or the terminus is not available for PLDM
+     *          requests, the completion code of SetStateEffecterStates
+     *          otherwise
+     */
+    exec::task<int> setStateEffecterState(
+        std::shared_ptr<StateEffecter> effecter, uint8_t offset, uint8_t state);
+
   protected:
     /** @brief start a coroutine for polling all sensors.
      */
@@ -168,6 +185,30 @@ class SensorManager
      */
     void requestStateEffecterSet(std::shared_ptr<StateEffecter> effecter,
                                  uint8_t offset, uint8_t state);
+
+    /** @brief Check whether a state can be set on an effecter offset now
+     *
+     *  @param[in] effecter - the state effecter
+     *  @param[in] offset - effecter offset of the composite effecter
+     *  @param[in] state - the requested state
+     *  @return PLDM_ERROR_INVALID_DATA when the state is not a possible state
+     *          of the effecter offset, PLDM_ERROR_NOT_READY when the setter
+     *          or the getter of the effecter is active or the terminus is not
+     *          available for PLDM requests, PLDM_SUCCESS otherwise
+     */
+    int checkStateEffecterSet(const StateEffecter& effecter, uint8_t offset,
+                              uint8_t state);
+
+    /** @brief Run the setter of the state effecter for one effecter offset,
+     *         then restart the getter, whatever the outcome of the setter
+     *
+     *  @param[in] effecter - the state effecter
+     *  @param[in] offset - effecter offset of the composite effecter
+     *  @param[in] state - the requested state
+     *  @return coroutine return_value - PLDM completion code
+     */
+    exec::task<int> runStateEffecterSetter(
+        std::shared_ptr<StateEffecter> effecter, uint8_t offset, uint8_t state);
 
     /** @brief Sending setStateEffecterStates command to set the state of one
      *         effecter offset, leaving the other effecter offsets unchanged

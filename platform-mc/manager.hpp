@@ -254,6 +254,40 @@ class Manager : public pldm::MctpDiscoveryHandlerIntf
      */
     exec::task<int> oemPollForPlatformEvent(pldm_tid_t tid);
 
+    /** @brief Find the composite effecters of the state effecters of a
+     *         terminus which control a state set
+     *
+     *  @param[in] tid - Terminus ID
+     *  @param[in] stateSetId - DSP0249 state set ID
+     *  @return the composite effecters, empty when the terminus is not
+     *          discovered or no composite effecter controls the state set
+     */
+    std::vector<StateEffecterOffset> findStateEffecters(pldm_tid_t tid,
+                                                        StateSetId stateSetId)
+    {
+        auto it = termini.find(tid);
+        if (it == termini.end() || !it->second)
+        {
+            return {};
+        }
+
+        return it->second->findStateEffecters(stateSetId);
+    }
+
+    /** @brief Set the state of one composite effecter of a state effecter
+     *
+     *  @param[in] stateEffecter - the composite effecter
+     *  @param[in] state - the requested state
+     *  @return coroutine return_value - PLDM completion code, see
+     *          SensorManager::setStateEffecterState
+     */
+    exec::task<int> setStateEffecterState(
+        const StateEffecterOffset& stateEffecter, uint8_t state)
+    {
+        return sensorManager.setStateEffecterState(stateEffecter.effecter,
+                                                   stateEffecter.offset, state);
+    }
+
     /** @brief Get Active EIDs.
      *
      *  @param[in] addr - MCTP address of terminus
