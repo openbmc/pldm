@@ -1558,4 +1558,22 @@ TEST(TerminusTest, addStateEffecterTest)
     auto stateSets = entity->getStateSets();
     EXPECT_FALSE(stateSets->isEffecterStateSet(firstStateSetId));
     EXPECT_FALSE(stateSets->isEffecterStateSet(secondStateSetId));
+
+    /* The composite effecters of a state set are found whether or not they
+     * are exposed on D-Bus
+     */
+    auto firstFound = t1.findStateEffecters(firstStateSetId);
+    ASSERT_EQ(2, firstFound.size());
+    EXPECT_EQ(effecter1, firstFound[0].effecter);
+    EXPECT_EQ(0, firstFound[0].offset);
+    EXPECT_EQ(effecter2, firstFound[1].effecter);
+    EXPECT_EQ(0, firstFound[1].offset);
+
+    auto secondFound = t1.findStateEffecters(secondStateSetId);
+    ASSERT_EQ(1, secondFound.size());
+    EXPECT_EQ(effecter1, secondFound[0].effecter);
+    EXPECT_EQ(1, secondFound[0].offset);
+
+    constexpr pldm::pdr::StateSetId absentStateSetId = 2;
+    EXPECT_TRUE(t1.findStateEffecters(absentStateSetId).empty());
 }
