@@ -16,6 +16,24 @@
       "message": "Could you avoid dereferencing presentReading as a uint64_t*? It is byte storage with no guaranteed 64-bit alignment, so this can be undefined behavior or fault on strict-alignment targets. Copy the bytes into an aligned integer with memcpy before using the value. The SINT64 case below needs the same fix.",
       "revId": "6179b0511f088996f6775fd1278edd91f38885b2",
       "serverId": "adbd0a64-1f21-4d83-b585-671fe73cb6e4"
+    },
+    {
+      "unresolved": false,
+      "key": {
+        "uuid": "0dd39302_e9072061",
+        "filename": "pldmtool/pldm_platform_cmd.cpp",
+        "patchSetId": 6
+      },
+      "lineNbr": 2622,
+      "author": {
+        "id": 1002395
+      },
+      "writtenOn": "2026-11-30T09:24:03Z",
+      "side": 1,
+      "message": "It follows same pattern as int32 and uint32 and it is used through out this app since GCC would make it behave as expected even though it is UB.",
+      "parentUuid": "2a37a953_c6a72b04",
+      "revId": "6179b0511f088996f6775fd1278edd91f38885b2",
+      "serverId": "adbd0a64-1f21-4d83-b585-671fe73cb6e4"
     }
   ]
 }
