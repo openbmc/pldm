@@ -767,43 +767,86 @@ void SensorManager::requestStateEffecterSet(
 {
     using namespace sdbusplus::xyz::openbmc_project::Common::Error;
 
-    auto tid = effecter->getTid();
-    auto effecterId = effecter->getEffecterId();
-    if (!effecter->isPossibleState(offset, state))
+    auto rc = checkStateEffecterSet(*effecter, offset, state);
+    if (rc == PLDM_ERROR_INVALID_DATA)
+    {
+        throw InvalidArgument();
+    }
+    if (rc != PLDM_SUCCESS)
+    {
+        throw Unavailable();
+    }
+
+    effecterSetScope.spawn(
+        [](SensorManager& self, std::shared_ptr<StateEffecter> effecter,
+           uint8_t offset, uint8_t state) -> exec::task<void> {
+            co_await self.runStateEffecterSetter(effecter, offset, state);
+        }(*this, effecter, offset, state),
+        exec::default_task_context<void>(stdexec::inline_scheduler{}));
+}
+
+exec::task<int> SensorManager::setStateEffecterState(
+    std::shared_ptr<StateEffecter> effecter, uint8_t offset, uint8_t state)
+{
+    if (!effecter)
+    {
+        lg2::error(
+            "Call `setStateEffecterState` with null `effecter` pointer.");
+        co_return PLDM_ERROR_INVALID_DATA;
+    }
+
+    auto rc = checkStateEffecterSet(*effecter, offset, state);
+    if (rc != PLDM_SUCCESS)
+    {
+        co_return rc;
+    }
+
+    co_return co_await runStateEffecterSetter(effecter, offset, state);
+}
+
+int SensorManager::checkStateEffecterSet(const StateEffecter& effecter,
+                                         uint8_t offset, uint8_t state)
+{
+    auto tid = effecter.getTid();
+    auto effecterId = effecter.getEffecterId();
+    if (!effecter.isPossibleState(offset, state))
     {
         lg2::error(
             "Terminus ID {TID}: Reject state {STATE} for effecter offset {OFFSET} of state effecter {ID} - not a possible state.",
             "TID", tid, "STATE", state, "OFFSET", offset, "ID", effecterId);
-        throw InvalidArgument();
+        return PLDM_ERROR_INVALID_DATA;
     }
 
-    if (effecter->setterActive || effecter->getterActive)
+    if (effecter.setterActive || effecter.getterActive)
     {
         lg2::error(
             "Terminus ID {TID}: Reject state {STATE} for effecter offset {OFFSET} of state effecter {ID} - the effecter is busy.",
             "TID", tid, "STATE", state, "OFFSET", offset, "ID", effecterId);
-        throw Unavailable();
+        return PLDM_ERROR_NOT_READY;
     }
 
     if (!getAvailableState(tid))
     {
-        throw Unavailable();
+        return PLDM_ERROR_NOT_READY;
     }
 
-    effecter->setterActive = true;
-    effecterSetScope.spawn(
-        [](SensorManager& self, std::shared_ptr<StateEffecter> effecter,
-           uint8_t offset, uint8_t state) -> exec::task<void> {
-            co_await stdexec::stopped_as_optional(
-                self.setStateEffecterStates(effecter, offset, state));
+    return PLDM_SUCCESS;
+}
 
-            /* The getter reads back the state which the terminus took,
-             * whatever the outcome of the setter
-             */
-            effecter->setterActive = false;
-            effecter->getterActive = true;
-        }(*this, effecter, offset, state),
-        exec::default_task_context<void>(stdexec::inline_scheduler{}));
+exec::task<int> SensorManager::runStateEffecterSetter(
+    std::shared_ptr<StateEffecter> effecter, uint8_t offset, uint8_t state)
+{
+    effecter->setterActive = true;
+    auto rc = co_await stdexec::stopped_as_optional(
+        setStateEffecterStates(effecter, offset, state));
+
+    /* The getter reads back the state which the terminus took, whatever the
+     * outcome of the setter
+     */
+    effecter->setterActive = false;
+    effecter->getterActive = true;
+
+    co_return rc.value_or(PLDM_ERROR);
 }
 
 exec::task<int> SensorManager::setStateEffecterStates(

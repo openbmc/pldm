@@ -687,6 +687,30 @@ std::shared_ptr<StateEffecter> Terminus::getStateEffecterObject(EffecterID id)
     return nullptr;
 }
 
+std::vector<StateEffecterOffset> Terminus::findStateEffecters(
+    StateSetId stateSetId)
+{
+    std::vector<StateEffecterOffset> found{};
+    for (const auto& stateEffecter : stateEffecters)
+    {
+        if (!stateEffecter)
+        {
+            continue;
+        }
+
+        for (uint8_t offset = 0;
+             offset < stateEffecter->getCompositeEffecterCount(); offset++)
+        {
+            if (stateEffecter->getStateSetId(offset) == stateSetId)
+            {
+                found.emplace_back(stateEffecter, offset);
+            }
+        }
+    }
+
+    return found;
+}
+
 void Terminus::addNextSensorFromPDRs()
 {
     sensorCreationEvent.reset();

@@ -64,6 +64,16 @@ StateSetBase* StateEffecter::getStateSet(uint8_t offset) const
     return componentStateSets[offset];
 }
 
+std::optional<StateSetId> StateEffecter::getStateSetId(uint8_t offset) const
+{
+    if (offset >= info->componentInfo.size())
+    {
+        return std::nullopt;
+    }
+
+    return info->componentInfo[offset].first;
+}
+
 bool StateEffecter::isPossibleState(uint8_t offset, uint8_t state) const
 {
     if (offset >= info->componentInfo.size())

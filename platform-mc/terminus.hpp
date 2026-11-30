@@ -251,6 +251,16 @@ class Terminus
      */
     std::shared_ptr<StateEffecter> getStateEffecterObject(EffecterID id);
 
+    /** @brief Find the composite effecters of the state effecters of the
+     *         terminus which control a state set
+     *
+     *  @param[in] stateSetId - DSP0249 state set ID
+     *
+     *  @return the composite effecters in the order of the State Effecter
+     *          PDRs, empty when no composite effecter controls the state set
+     */
+    std::vector<StateEffecterOffset> findStateEffecters(StateSetId stateSetId);
+
   private:
     /** @brief Find the Terminus Name from the Entity Auxiliary name list
      *         The Entity Auxiliary name list is entityAuxiliaryNamesTbl.
