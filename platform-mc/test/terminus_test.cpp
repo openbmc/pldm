@@ -1539,14 +1539,18 @@ TEST(TerminusTest, addStateEffecterTest)
     ASSERT_NE(nullptr, entity);
     EXPECT_EQ(nullptr, t1.getEntity({unmappedEntityType, 1, 1}));
 
-    /* No state set has a writable D-Bus property yet, so the state effecter
-     * of the resolved entity exposes no effecter offset and is not
-     * constructed, and the state effecter of the unresolved entity has no
-     * D-Bus object to be exposed on
+    /* Both state effecters are kept, but none of their effecter offsets is
+     * exposed: no state set has a writable D-Bus property yet, and the
+     * unresolved entity has no D-Bus object
      */
-    EXPECT_TRUE(t1.stateEffecters.empty());
-    EXPECT_EQ(nullptr, t1.getStateEffecterObject(1));
-    EXPECT_EQ(nullptr, t1.getStateEffecterObject(2));
+    ASSERT_EQ(2, t1.stateEffecters.size());
+    auto effecter1 = t1.getStateEffecterObject(1);
+    auto effecter2 = t1.getStateEffecterObject(2);
+    ASSERT_NE(nullptr, effecter1);
+    ASSERT_NE(nullptr, effecter2);
+    EXPECT_EQ(nullptr, effecter1->getStateSet(0));
+    EXPECT_EQ(nullptr, effecter1->getStateSet(1));
+    EXPECT_EQ(nullptr, effecter2->getStateSet(0));
 
     /* A state set which no state effecter exposes is not recorded as
      * controlled
