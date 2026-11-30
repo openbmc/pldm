@@ -677,28 +677,8 @@ void Terminus::addStateEffecters()
         EntityKey key{info->pdr.entity_type, info->pdr.entity_instance_number,
                       info->pdr.container_id};
 
-        auto stateSets = getEntityStateSets(key);
-        if (!stateSets)
-        {
-            lg2::error(
-                "Terminus ID {TID}: Skip state effecter {EFFECTERID} - no D-Bus object for Entity type {TYPE} instance {INSTANCE} container {CONTAINER}.",
-                "TID", tid, "EFFECTERID", info->pdr.effecter_id, "TYPE",
-                key.type, "INSTANCE", key.instanceIdx, "CONTAINER",
-                key.containerId);
-            continue;
-        }
-
-        auto stateEffecter =
-            std::make_shared<StateEffecter>(tid, info, std::move(stateSets));
-        if (!stateEffecter->hasExposedOffset())
-        {
-            lg2::info(
-                "Terminus ID {TID}: Skip state effecter {EFFECTERID} - no effecter offset is exposed.",
-                "TID", tid, "EFFECTERID", info->pdr.effecter_id);
-            continue;
-        }
-
-        stateEffecters.emplace_back(std::move(stateEffecter));
+        stateEffecters.emplace_back(std::make_shared<StateEffecter>(
+            tid, info, getEntityStateSets(key)));
     }
 }
 

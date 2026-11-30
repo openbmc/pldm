@@ -42,9 +42,10 @@ struct StateEffecterInfo
  * One state effecter of a terminus. A state effecter has no D-Bus object of
  * its own: each of its composite effecters sets the state of the entity which
  * the State Effecter PDR identifies, through the writable state set property
- * of that entity's D-Bus object. An effecter offset whose state set has no
- * writable property, or whose state set another state effecter of the entity
- * already controls, is not exposed.
+ * of that entity's D-Bus object. An effecter offset whose entity has no
+ * D-Bus object, whose state set has no writable property, or whose state set
+ * another state effecter of the entity already controls, is not exposed on
+ * D-Bus, and is set only by the BMC itself.
  */
 class StateEffecter
 {
@@ -64,7 +65,9 @@ class StateEffecter
      *  @param[in] tid - terminus ID of the effecter
      *  @param[in] info - the parsed State Effecter PDR
      *  @param[in] stateSets - the state set interfaces of the D-Bus object of
-     *                         the entity which the PDR identifies
+     *                         the entity which the PDR identifies, nullptr
+     *                         when no D-Bus object is published for the
+     *                         entity
      */
     StateEffecter(pldm_tid_t tid, std::shared_ptr<StateEffecterInfo> info,
                   std::shared_ptr<StateSets> stateSets);
@@ -86,9 +89,6 @@ class StateEffecter
     {
         return info->pdr.composite_effecter_count;
     }
-
-    /** @brief Whether any effecter offset of the effecter is exposed */
-    bool hasExposedOffset() const;
 
     /** @brief The getter to return the state set interface of an effecter
      *         offset, nullptr when the effecter offset is not exposed
@@ -167,9 +167,10 @@ class StateEffecter
     /** @brief The parsed State Effecter PDR of the effecter */
     std::shared_ptr<StateEffecterInfo> info;
 
-    /** @brief The state set interfaces of the D-Bus object of the entity.
-     *         The effecter shares the ownership so that the interfaces it
-     *         points to outlive it.
+    /** @brief The state set interfaces of the D-Bus object of the entity,
+     *         nullptr when no D-Bus object is published for the entity. The
+     *         effecter shares the ownership so that the interfaces it points
+     *         to outlive it.
      */
     std::shared_ptr<StateSets> stateSets;
 
