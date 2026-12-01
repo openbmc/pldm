@@ -70,6 +70,30 @@
       },
       "revId": "e55190a89e0355fe11b95d7b43e680be9bd0b79d",
       "serverId": "adbd0a64-1f21-4d83-b585-671fe73cb6e4"
+    },
+    {
+      "unresolved": false,
+      "key": {
+        "uuid": "7aa58b99_e2ebe487",
+        "filename": "fw-update/package_parser.cpp",
+        "patchSetId": 11
+      },
+      "lineNbr": 191,
+      "author": {
+        "id": 1001712
+      },
+      "writtenOn": "2026-12-01T14:26:57Z",
+      "side": 0,
+      "message": "implemented both missing checks in `static bool validateComponentImages(const Package\u0026 package)`:\n\n- a `ComponentSize` of 0\n- a `ComponentComparisonStamp` that is set while `UseComponentComparisonStamp` is clear\n\nThanks again for your findings 👍",
+      "parentUuid": "51dbf211_f83d890e",
+      "range": {
+        "startLine": 191,
+        "startChar": 0,
+        "endLine": 191,
+        "endChar": 63
+      },
+      "revId": "e55190a89e0355fe11b95d7b43e680be9bd0b79d",
+      "serverId": "adbd0a64-1f21-4d83-b585-671fe73cb6e4"
     }
   ]
 }
