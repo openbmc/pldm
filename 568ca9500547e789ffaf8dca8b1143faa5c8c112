@@ -18,6 +18,24 @@
       "serverId": "adbd0a64-1f21-4d83-b585-671fe73cb6e4"
     },
     {
+      "unresolved": false,
+      "key": {
+        "uuid": "c1a48999_116381e6",
+        "filename": "fw-update/item_update_manager.cpp",
+        "patchSetId": 18
+      },
+      "lineNbr": 82,
+      "author": {
+        "id": 1001712
+      },
+      "writtenOn": "2026-12-01T13:22:23Z",
+      "side": 1,
+      "message": "Done",
+      "parentUuid": "1a3de5be_aa7fba78",
+      "revId": "568ca9500547e789ffaf8dca8b1143faa5c8c112",
+      "serverId": "adbd0a64-1f21-4d83-b585-671fe73cb6e4"
+    },
+    {
       "unresolved": true,
       "key": {
         "uuid": "f73c9238_66ca1274",
@@ -31,6 +49,24 @@
       "writtenOn": "2026-10-29T16:44:34Z",
       "side": 1,
       "message": "version should not be dropped here",
+      "revId": "568ca9500547e789ffaf8dca8b1143faa5c8c112",
+      "serverId": "adbd0a64-1f21-4d83-b585-671fe73cb6e4"
+    },
+    {
+      "unresolved": false,
+      "key": {
+        "uuid": "25063738_4e094206",
+        "filename": "fw-update/update_manager.cpp",
+        "patchSetId": 18
+      },
+      "lineNbr": 50,
+      "author": {
+        "id": 1001712
+      },
+      "writtenOn": "2026-12-01T13:22:23Z",
+      "side": 1,
+      "message": "Done",
+      "parentUuid": "f73c9238_66ca1274",
       "revId": "568ca9500547e789ffaf8dca8b1143faa5c8c112",
       "serverId": "adbd0a64-1f21-4d83-b585-671fe73cb6e4"
     }
