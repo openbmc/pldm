@@ -158,3 +158,16 @@ TEST_F(ItemUpdateManagerTest, failedTransferFailsUpdate)
     {}
     EXPECT_EQ(activationOf(manager), software::Activation::Activations::Failed);
 }
+
+TEST_F(ItemUpdateManagerTest, updateOfARemovedDeviceFails)
+{
+    ItemUpdateManager manager(eid, event, handler, instanceIdDb, objPath, "sw",
+                              descriptors, componentInfo);
+    startUpdate(manager);
+    ASSERT_TRUE(manager.isUpdateInProgress());
+
+    // The firmware device's endpoint goes away in the middle of the update
+    manager.abortUpdate();
+    EXPECT_EQ(activationOf(manager), software::Activation::Activations::Failed);
+    EXPECT_FALSE(manager.isUpdateInProgress());
+}
