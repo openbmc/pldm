@@ -18,6 +18,24 @@
       "serverId": "adbd0a64-1f21-4d83-b585-671fe73cb6e4"
     },
     {
+      "unresolved": false,
+      "key": {
+        "uuid": "455f9608_9299e3b0",
+        "filename": "/PATCHSET_LEVEL",
+        "patchSetId": 1
+      },
+      "lineNbr": 0,
+      "author": {
+        "id": 1002607
+      },
+      "writtenOn": "2026-12-03T09:02:58Z",
+      "side": 1,
+      "message": "updated thanks I missed that.",
+      "parentUuid": "ef78b2d6_123e97dd",
+      "revId": "19e01010a47456ce5283c228234c48af54e56532",
+      "serverId": "adbd0a64-1f21-4d83-b585-671fe73cb6e4"
+    },
+    {
       "unresolved": true,
       "key": {
         "uuid": "4bbfec99_a2311e4a",
@@ -41,6 +59,30 @@
       "serverId": "adbd0a64-1f21-4d83-b585-671fe73cb6e4"
     },
     {
+      "unresolved": false,
+      "key": {
+        "uuid": "7d5a76f1_7dc2d13d",
+        "filename": "fw-update/device_updater.cpp",
+        "patchSetId": 1
+      },
+      "lineNbr": 582,
+      "author": {
+        "id": 1002607
+      },
+      "writtenOn": "2026-12-03T09:02:58Z",
+      "side": 1,
+      "message": "nice. I have added a TODO for now. once that PR is merged I will remove the TODO.",
+      "parentUuid": "4bbfec99_a2311e4a",
+      "range": {
+        "startLine": 582,
+        "startChar": 4,
+        "endLine": 582,
+        "endChar": 33
+      },
+      "revId": "19e01010a47456ce5283c228234c48af54e56532",
+      "serverId": "adbd0a64-1f21-4d83-b585-671fe73cb6e4"
+    },
+    {
       "unresolved": true,
       "key": {
         "uuid": "76d4462a_ea29e5ac",
@@ -54,6 +96,30 @@
       "writtenOn": "2026-11-12T18:30:09Z",
       "side": 1,
       "message": "nit: `ENDPOINT` -\u003e `PEER`. Please update it everywhere else in the patch",
+      "range": {
+        "startLine": 612,
+        "startChar": 75,
+        "endLine": 612,
+        "endChar": 83
+      },
+      "revId": "19e01010a47456ce5283c228234c48af54e56532",
+      "serverId": "adbd0a64-1f21-4d83-b585-671fe73cb6e4"
+    },
+    {
+      "unresolved": false,
+      "key": {
+        "uuid": "0ef27425_605fa160",
+        "filename": "fw-update/device_updater.cpp",
+        "patchSetId": 1
+      },
+      "lineNbr": 612,
+      "author": {
+        "id": 1002607
+      },
+      "writtenOn": "2026-12-03T09:02:58Z",
+      "side": 1,
+      "message": "describe(peer) gives ENDPOINT of the peer like `Network X EID y`. So `ENDPOINT` should be the best description of what we are printing there right?",
+      "parentUuid": "76d4462a_ea29e5ac",
       "range": {
         "startLine": 612,
         "startChar": 75,
@@ -98,6 +164,24 @@
       "serverId": "adbd0a64-1f21-4d83-b585-671fe73cb6e4"
     },
     {
+      "unresolved": false,
+      "key": {
+        "uuid": "23d2ee77_83b7a36a",
+        "filename": "fw-update/manager.hpp",
+        "patchSetId": 1
+      },
+      "lineNbr": 74,
+      "author": {
+        "id": 1002607
+      },
+      "writtenOn": "2026-12-03T09:02:58Z",
+      "side": 1,
+      "message": "do you think https://gerrit.openbmc.org/c/openbmc/pldm/+/95349/5 will help us achieve that?",
+      "parentUuid": "fecbe98c_9d4d16ac",
+      "revId": "19e01010a47456ce5283c228234c48af54e56532",
+      "serverId": "adbd0a64-1f21-4d83-b585-671fe73cb6e4"
+    },
+    {
       "unresolved": true,
       "key": {
         "uuid": "221285bc_74252026",
@@ -121,6 +205,30 @@
       "serverId": "adbd0a64-1f21-4d83-b585-671fe73cb6e4"
     },
     {
+      "unresolved": false,
+      "key": {
+        "uuid": "5d631146_db2f9c99",
+        "filename": "fw-update/update_manager.cpp",
+        "patchSetId": 1
+      },
+      "lineNbr": 204,
+      "author": {
+        "id": 1002607
+      },
+      "writtenOn": "2026-12-03T09:02:58Z",
+      "side": 1,
+      "message": "Done",
+      "parentUuid": "221285bc_74252026",
+      "range": {
+        "startLine": 204,
+        "startChar": 8,
+        "endLine": 204,
+        "endChar": 51
+      },
+      "revId": "19e01010a47456ce5283c228234c48af54e56532",
+      "serverId": "adbd0a64-1f21-4d83-b585-671fe73cb6e4"
+    },
+    {
       "unresolved": true,
       "key": {
         "uuid": "3f12d0f7_a7cbbdc7",
@@ -134,6 +242,30 @@
       "writtenOn": "2026-11-12T18:30:09Z",
       "side": 1,
       "message": "Update comment",
+      "range": {
+        "startLine": 179,
+        "startChar": 16,
+        "endLine": 179,
+        "endChar": 47
+      },
+      "revId": "19e01010a47456ce5283c228234c48af54e56532",
+      "serverId": "adbd0a64-1f21-4d83-b585-671fe73cb6e4"
+    },
+    {
+      "unresolved": false,
+      "key": {
+        "uuid": "3134efca_0afad6b9",
+        "filename": "fw-update/update_manager.hpp",
+        "patchSetId": 1
+      },
+      "lineNbr": 179,
+      "author": {
+        "id": 1002607
+      },
+      "writtenOn": "2026-12-03T09:02:58Z",
+      "side": 1,
+      "message": "Done",
+      "parentUuid": "3f12d0f7_a7cbbdc7",
       "range": {
         "startLine": 179,
         "startChar": 16,
