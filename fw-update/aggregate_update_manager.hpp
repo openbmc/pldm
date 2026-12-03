@@ -75,8 +75,11 @@ class AggregateUpdateManager : public UpdateManager
      * update manager
      * @param[in] taskCompletionCallback - The callback function to be called
      * upon task completion
+     *
+     * @return false, and nothing is replaced, while an update of the software
+     *         identifier is in progress
      */
-    void createUpdateManager(
+    bool createUpdateManager(
         const SoftwareIdentifier& softwareIdentifier,
         const base::Descriptors& descriptors,
         const ComponentInfo& componentInfo, const std::string& updateObjPath,
@@ -97,6 +100,13 @@ class AggregateUpdateManager : public UpdateManager
      * component identifier)
      */
     void eraseUpdateManager(const SoftwareIdentifier& softwareIdentifier);
+
+    /**
+     * @brief Whether an update of the software identifier is in progress
+     *
+     * @param[in] softwareIdentifier - The software identifier
+     */
+    bool isUpdateInProgress(const SoftwareIdentifier& softwareIdentifier) const;
 
     /**
      * @brief Erase UpdateManager instances that satisfy a given predicate
