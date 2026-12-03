@@ -25,7 +25,7 @@ Response AggregateUpdateManager::handleRequest(
     return UpdateManager::handleRequest(eid, command, request, reqMsgLen);
 }
 
-void AggregateUpdateManager::createUpdateManager(
+bool AggregateUpdateManager::createUpdateManager(
     const SoftwareIdentifier& softwareIdentifier,
     const base::Descriptors& descriptors, const ComponentInfo& componentInfo,
     const std::string& updateObjPath, const std::string& generatedId,
@@ -33,6 +33,13 @@ void AggregateUpdateManager::createUpdateManager(
     std::function<void()> taskCompletionCallback)
 {
     auto eid = softwareIdentifier.first;
+
+    // The firmware device is discovered again while it is being updated:
+    // replacing its manager would drop the update with no outcome
+    if (isUpdateInProgress(softwareIdentifier))
+    {
+        return false;
+    }
 
     descriptorMap[softwareIdentifier] =
         std::make_unique<base::Descriptors>(descriptors);
@@ -44,11 +51,24 @@ void AggregateUpdateManager::createUpdateManager(
         *descriptorMap[softwareIdentifier],
         *componentInfoMap[softwareIdentifier], conditionPathPair, conditionArg,
         std::move(taskCompletionCallback));
+    return true;
+}
+
+bool AggregateUpdateManager::isUpdateInProgress(
+    const SoftwareIdentifier& softwareIdentifier) const
+{
+    auto it = updateManagers.find(softwareIdentifier);
+    return it != updateManagers.end() && it->second->isUpdateInProgress();
 }
 
 void AggregateUpdateManager::eraseUpdateManager(
     const SoftwareIdentifier& softwareIdentifier)
 {
+    if (auto it = updateManagers.find(softwareIdentifier);
+        it != updateManagers.end())
+    {
+        it->second->abortUpdate();
+    }
     updateManagers.erase(softwareIdentifier);
     descriptorMap.erase(softwareIdentifier);
     componentInfoMap.erase(softwareIdentifier);
@@ -61,6 +81,7 @@ void AggregateUpdateManager::eraseUpdateManagerIf(
     {
         if (predicate(it->first))
         {
+            it->second->abortUpdate();
             descriptorMap.erase(it->first);
             componentInfoMap.erase(it->first);
             it = updateManagers.erase(it);

@@ -136,6 +136,23 @@ class ItemUpdateManager : public UpdateManagerBase, public ItemUpdateIntf
             ApplyTimeIntf::RequestedApplyTimes::Immediate) override;
 
     /**
+     * @brief Whether an update of the target device is in progress
+     */
+    bool isUpdateInProgress() const
+    {
+        return updateInProgress;
+    }
+
+    /**
+     * @brief End an update in progress as failed because its firmware device
+     *        went away
+     *
+     * Reports the update as failed instead of dropping it with no outcome.
+     * The firmware device is not queried after it, it is no longer there.
+     */
+    void abortUpdate();
+
+    /**
      * @brief Associate the firmware update package with the target device
      *
      * This function associates the firmware update package with the specified
