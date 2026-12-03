@@ -642,3 +642,56 @@ TEST_F(DeviceUpdaterTest, FirstRequestFwDataIsTimed)
         updateComponentResp.size() - sizeof(pldm_msg_hdr)));
     EXPECT_TRUE(fwDataTimerRunning(deviceUpdater));
 }
+
+class ComponentFailureTest :
+    public DeviceUpdaterTest,
+    public testing::WithParamInterface<std::tuple<uint8_t, uint8_t>>
+{};
+
+TEST_P(ComponentFailureTest, CancelsTheUpdateBeforeReportingIt)
+{
+    const auto [command, result] = GetParam();
+    auto event = sdeventplus::Event::get_new();
+    TestInstanceIdDb instanceIdDb;
+    requester::Handler<requester::Request> reqHandler(
+        nullptr, event, instanceIdDb, false, std::chrono::seconds(1), 2,
+        std::chrono::milliseconds(100));
+    testing::StrictMock<TestUpdateManager> updateManager(event, reqHandler,
+                                                         instanceIdDb);
+    DeviceUpdater deviceUpdater(0, package, fwDeviceIDRecord, compImageInfos,
+                                compInfo, 512, &updateManager);
+
+    const std::array<uint8_t, sizeof(pldm_msg_hdr) + 3> request{
+        0x81, 0x05, command, result, 0x00, 0x00};
+    const auto* requestMsg = reinterpret_cast<const pldm_msg*>(request.data());
+    Response response;
+    if (command == PLDM_TRANSFER_COMPLETE)
+    {
+        response = deviceUpdater.transferComplete(requestMsg, 1);
+    }
+    else if (command == PLDM_VERIFY_COMPLETE)
+    {
+        response = deviceUpdater.verifyComplete(requestMsg, 1);
+    }
+    else
+    {
+        response = deviceUpdater.applyComplete(requestMsg, 3);
+    }
+    EXPECT_EQ(response[sizeof(pldm_msg_hdr)], PLDM_SUCCESS);
+
+    // The failure is reported once, after CancelUpdate took the firmware
+    // device out of update mode; with no transport its send fails
+    testing::Mock::VerifyAndClearExpectations(&updateManager);
+    EXPECT_CALL(updateManager, updateDeviceCompletion(0, false));
+    EXPECT_GT(sd_event_run(event.get(), 0), 0);
+}
+
+INSTANTIATE_TEST_SUITE_P(
+    DeviceUpdaterTest, ComponentFailureTest,
+    testing::Values(
+        std::make_tuple(PLDM_TRANSFER_COMPLETE,
+                        PLDM_FWUP_TRANSFER_ERROR_IMAGE_CORRUPT),
+        std::make_tuple(PLDM_VERIFY_COMPLETE,
+                        PLDM_FWUP_VERIFY_ERROR_VERIFICATION_FAILURE),
+        std::make_tuple(PLDM_APPLY_COMPLETE,
+                        PLDM_FWUP_APPLY_FAILURE_MEMORY_ISSUE)));

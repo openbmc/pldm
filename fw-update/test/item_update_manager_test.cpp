@@ -146,7 +146,8 @@ TEST_F(ItemUpdateManagerTest, failedTransferFailsUpdate)
                               descriptors, componentInfo);
     startUpdate(manager);
 
-    // The updater cancels the component after the failure completed the update
+    // The failure is reported once CancelUpdate took the firmware device out
+    // of update mode
     std::array<uint8_t, sizeof(pldm_msg_hdr) + 1> transferCompleteReq{
         0x8A, 0x05, PLDM_TRANSFER_COMPLETE, PLDM_FWUP_FD_ABORTED_TRANSFER};
     auto response = manager.handleRequest(
@@ -154,5 +155,7 @@ TEST_F(ItemUpdateManagerTest, failedTransferFailsUpdate)
         reinterpret_cast<const pldm_msg*>(transferCompleteReq.data()), 1);
     ASSERT_GT(response.size(), sizeof(pldm_msg_hdr));
     EXPECT_EQ(response[sizeof(pldm_msg_hdr)], PLDM_SUCCESS);
+    while (sd_event_run(event.get(), 0) > 0)
+    {}
     EXPECT_EQ(activationOf(manager), software::Activation::Activations::Failed);
 }
