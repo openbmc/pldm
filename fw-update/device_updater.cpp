@@ -167,7 +167,19 @@ void DeviceUpdater::startFwUpdateFlow()
         error(
             "Failed to send request update for endpoint ID '{EID}', response code '{RC}'",
             "EID", eid, "RC", rc);
+        // The device is not in update mode yet, so there is nothing to
+        // cancel. Report the failure from the event loop: the caller may be
+        // going through all its device updaters.
+        pldmRequest = std::make_unique<sdeventplus::source::Defer>(
+            updateManager->event,
+            std::bind(&DeviceUpdater::reportUpdateFailed, this));
     }
+}
+
+void DeviceUpdater::reportUpdateFailed()
+{
+    pldmRequest.reset();
+    updateManager->updateDeviceCompletion(eid, false);
 }
 
 void DeviceUpdater::requestUpdate(mctp_eid_t eid, const pldm_msg* response,
@@ -302,6 +314,7 @@ void DeviceUpdater::sendPassCompTableRequest(size_t offset)
         error(
             "Failed to send pass component table request for endpoint ID '{EID}', response code '{RC}'",
             "EID", eid, "RC", rc);
+        failAndCancelUpdate();
     }
 }
 
@@ -439,6 +452,7 @@ void DeviceUpdater::sendUpdateComponentRequest(size_t offset)
         error(
             "Failed to send update request for endpoint ID '{EID}', response code '{RC}'",
             "EID", eid, "RC", rc);
+        failAndCancelUpdate();
     }
 }
 
@@ -1041,6 +1055,8 @@ void DeviceUpdater::sendActivateFirmwareRequest()
         error(
             "Failed to send activate firmware request for endpoint ID '{EID}', response code '{RC}'",
             "EID", eid, "RC", rc);
+        events::generateActivateFailed(targetPath, pkgVersion);
+        failAndCancelUpdate();
     }
 }
 

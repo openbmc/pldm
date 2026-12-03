@@ -357,6 +357,12 @@ class DeviceUpdater
     void failAndCancelUpdate();
 
     /**
+     * @brief Report the update as failed before the firmware device entered
+     *        update mode, when RequestUpdate could not be sent
+     */
+    void reportUpdateFailed();
+
+    /**
      * @brief Cancel the current component after it failed or its firmware
      *        device stopped responding, with CancelUpdateComponent
      */
