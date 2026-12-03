@@ -49,10 +49,18 @@ void FirmwareInventoryManager::createFirmwareEntry(
     auto conditions = conditionConfigManager.conditions(softwareName);
     auto conditionArg = generateArg(boardName);
 
-    updateManager.createUpdateManager(
-        softwareIdentifier, descriptors, componentInfo, softwarePath,
-        generatedId, conditions, conditionArg,
-        std::move(taskCompletionCallback));
+    if (!updateManager.createUpdateManager(
+            softwareIdentifier, descriptors, componentInfo, softwarePath,
+            generatedId, conditions, conditionArg,
+            std::move(taskCompletionCallback)))
+    {
+        // Keep the inventory object of a device being updated, its path is
+        // the target of the update
+        info(
+            "Firmware update in progress for endpoint ID {EID}, keeping its firmware inventory",
+            "EID", eid);
+        return;
+    }
 
     softwareMap.insert_or_assign(softwareIdentifier,
                                  std::make_unique<FirmwareInventory>(

@@ -269,6 +269,20 @@ void ItemUpdateManager::completeUpdate(bool status)
     }
 }
 
+void ItemUpdateManager::abortUpdate()
+{
+    if (!updateInProgress)
+    {
+        return;
+    }
+
+    error(
+        "Endpoint ID '{EID}' was removed during its firmware update, the update failed",
+        "EID", eid);
+    taskCompletionCallback = nullptr;
+    completeUpdate(false);
+}
+
 void ItemUpdateManager::teardownUpdate()
 {
     if (deviceUpdater)
