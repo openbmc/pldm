@@ -1550,9 +1550,9 @@ int EventLogHandler::write(const message& eventData)
     if (eventData.size() == EVENT_WITH_TIMESTAMP_LEN)
     {
         uint32_t eventTimeStamp =
-            (static_cast<uint32_t>(eventData[5]) << 12) +
-            (static_cast<uint32_t>(eventData[6]) << 8) +
-            (static_cast<uint32_t>(eventData[7]) << 4) +
+            (static_cast<uint32_t>(eventData[5]) << 24) |
+            (static_cast<uint32_t>(eventData[6]) << 16) |
+            (static_cast<uint32_t>(eventData[7]) << 8) |
             static_cast<uint32_t>(eventData[8]);
         auto eventKey = std::pair<pldm_tid_t, EventType>(
             tid, static_cast<EventType>(eventData[0]));
