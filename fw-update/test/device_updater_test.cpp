@@ -11,6 +11,7 @@
 #include <memory>
 #include <optional>
 #include <type_traits>
+#include <vector>
 
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
@@ -64,6 +65,27 @@ class DeviceUpdaterTest : public testing::Test
     static auto outstandingCancelComponentResponse(DeviceUpdater& deviceUpdater)
     {
         return deviceUpdater.guarded(&DeviceUpdater::cancelUpdateComponent);
+    }
+
+    static size_t componentIndexOf(const DeviceUpdater& deviceUpdater)
+    {
+        return deviceUpdater.componentIndex;
+    }
+
+    // Send a firmware device request with the given instance ID and payload
+    // through DeviceUpdater::handleRequest; returns the completion code
+    static uint8_t sendRequest(DeviceUpdater& deviceUpdater, uint8_t command,
+                               uint8_t instanceId, std::vector<uint8_t> payload)
+    {
+        std::vector<uint8_t> request{static_cast<uint8_t>(0x80 | instanceId),
+                                     PLDM_FWUP, command};
+        request.insert(request.end(), payload.begin(), payload.end());
+        auto response = deviceUpdater.handleRequest(
+            command, reinterpret_cast<const pldm_msg*>(request.data()),
+            payload.size());
+        EXPECT_EQ(response.size(), sizeof(pldm_msg_hdr) + 1);
+        EXPECT_EQ(response[0], instanceId);
+        return response[sizeof(pldm_msg_hdr)];
     }
 
     int fd = -1;
@@ -512,3 +534,76 @@ static_assert(!std::is_copy_constructible_v<DeviceUpdater>);
 static_assert(!std::is_move_constructible_v<DeviceUpdater>);
 static_assert(!std::is_copy_assignable_v<DeviceUpdater>);
 static_assert(!std::is_move_assignable_v<DeviceUpdater>);
+
+TEST_F(DeviceUpdaterTest, RetriedCompleteRequestsAreAnsweredWithoutEffect)
+{
+    // Two components: an ApplyComplete handled twice would move past the
+    // second one to ActivateFirmware
+    compImageInfos.push_back(compImageInfos.front());
+    std::get<pkg::ApplicableComponents>(fwDeviceIDRecord) = {0, 1};
+    DeviceUpdater deviceUpdater(0, package, fwDeviceIDRecord, compImageInfos,
+                                compInfo, 512, nullptr);
+
+    EXPECT_EQ(sendRequest(deviceUpdater, PLDM_TRANSFER_COMPLETE, 1,
+                          {PLDM_FWUP_TRANSFER_SUCCESS}),
+              PLDM_SUCCESS);
+    EXPECT_EQ(sendRequest(deviceUpdater, PLDM_VERIFY_COMPLETE, 2,
+                          {PLDM_FWUP_VERIFY_SUCCESS}),
+              PLDM_SUCCESS);
+    // The response to VerifyComplete was lost and the device retries it
+    EXPECT_EQ(sendRequest(deviceUpdater, PLDM_VERIFY_COMPLETE, 2,
+                          {PLDM_FWUP_VERIFY_SUCCESS}),
+              PLDM_SUCCESS);
+    EXPECT_EQ(componentIndexOf(deviceUpdater), 0);
+
+    EXPECT_EQ(sendRequest(deviceUpdater, PLDM_APPLY_COMPLETE, 3,
+                          {PLDM_FWUP_APPLY_SUCCESS, 0x00, 0x00}),
+              PLDM_SUCCESS);
+    ASSERT_EQ(componentIndexOf(deviceUpdater), 1);
+    EXPECT_EQ(deviceUpdater.getProgress(), 49);
+
+    // The retried ApplyComplete leaves the update at the second component
+    EXPECT_EQ(sendRequest(deviceUpdater, PLDM_APPLY_COMPLETE, 3,
+                          {PLDM_FWUP_APPLY_SUCCESS, 0x00, 0x00}),
+              PLDM_SUCCESS);
+    EXPECT_EQ(componentIndexOf(deviceUpdater), 1);
+    EXPECT_EQ(deviceUpdater.getProgress(), 49);
+}
+
+TEST_F(DeviceUpdaterTest, RequestWithANewInstanceIdIsHandled)
+{
+    compImageInfos.push_back(compImageInfos.front());
+    std::get<pkg::ApplicableComponents>(fwDeviceIDRecord) = {0, 1};
+    DeviceUpdater deviceUpdater(0, package, fwDeviceIDRecord, compImageInfos,
+                                compInfo, 512, nullptr);
+
+    EXPECT_EQ(sendRequest(deviceUpdater, PLDM_APPLY_COMPLETE, 3,
+                          {PLDM_FWUP_APPLY_SUCCESS, 0x00, 0x00}),
+              PLDM_SUCCESS);
+    ASSERT_EQ(componentIndexOf(deviceUpdater), 1);
+
+    // Same command, new instance ID: a new request, not a retry
+    EXPECT_EQ(sendRequest(deviceUpdater, PLDM_APPLY_COMPLETE, 4,
+                          {PLDM_FWUP_APPLY_SUCCESS, 0x00, 0x00}),
+              PLDM_SUCCESS);
+    EXPECT_EQ(componentIndexOf(deviceUpdater), 0);
+}
+
+TEST_F(DeviceUpdaterTest, RequestThatFailedIsHandledAgain)
+{
+    compImageInfos.push_back(compImageInfos.front());
+    std::get<pkg::ApplicableComponents>(fwDeviceIDRecord) = {0, 1};
+    DeviceUpdater deviceUpdater(0, package, fwDeviceIDRecord, compImageInfos,
+                                compInfo, 512, nullptr);
+
+    // A malformed ApplyComplete is not acted upon
+    EXPECT_EQ(sendRequest(deviceUpdater, PLDM_APPLY_COMPLETE, 5, {}),
+              PLDM_ERROR_INVALID_DATA);
+    EXPECT_EQ(componentIndexOf(deviceUpdater), 0);
+
+    // The same instance ID again is handled, not answered as a retry
+    EXPECT_EQ(sendRequest(deviceUpdater, PLDM_APPLY_COMPLETE, 5,
+                          {PLDM_FWUP_APPLY_SUCCESS, 0x00, 0x00}),
+              PLDM_SUCCESS);
+    EXPECT_EQ(componentIndexOf(deviceUpdater), 1);
+}

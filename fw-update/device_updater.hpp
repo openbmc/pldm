@@ -10,6 +10,7 @@
 #include <sdeventplus/event.hpp>
 #include <sdeventplus/source/event.hpp>
 
+#include <chrono>
 #include <expected>
 #include <memory>
 #include <optional>
@@ -360,6 +361,22 @@ class DeviceUpdater
      */
     void createRequestFwDataTimer();
 
+    /**
+     * @brief Whether a request of the firmware device is a retry of the
+     *        TransferComplete, VerifyComplete or ApplyComplete request that
+     *        was handled last
+     *
+     *  The firmware device retries the request with the same instance ID
+     *  when it does not get the response in time (DSP0240 8.3). The
+     *  request was already acted upon and must not be handled again.
+     *
+     *  @param[in] command - PLDM firmware update command of the request
+     *  @param[in] request - Request message
+     *
+     *  @return true if the request is a retry
+     */
+    bool isRetriedRequest(uint8_t command, const pldm_msg* request) const;
+
     /** @brief Response handler for a request of this updater that drops
      *         the response once the updater is gone. A released updater can
      *         still have a request outstanding, for example the
@@ -443,6 +460,19 @@ class DeviceUpdater
 
     /** @brief To send a PLDM request after the current command handling */
     std::unique_ptr<sdeventplus::source::Defer> pldmRequest;
+
+    /** @brief The last request received from the firmware device, tracked to
+     *         recognise a retry of it (DSP0240 8.3.1)
+     */
+    struct LastRequest
+    {
+        uint8_t command;
+        uint8_t instanceId;
+        std::chrono::steady_clock::time_point received;
+        /** @brief The request was acted upon and answered with SUCCESS */
+        bool handled;
+    };
+    std::optional<LastRequest> lastRequest;
 
     /**
      * @brief Map to hold component update status. True - success, False -
