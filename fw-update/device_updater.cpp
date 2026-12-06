@@ -558,20 +558,61 @@ void DeviceUpdater::createRequestFwDataTimer()
 Response DeviceUpdater::handleRequest(uint8_t command, const pldm_msg* request,
                                       size_t payloadLength)
 {
+    if (isRetriedRequest(command, request))
+    {
+        // The firmware device did not get the response and sent the request
+        // again: it was acted upon, answer it without handling it again
+        info(
+            "Retried command {COMMAND} with instance ID {INSTANCE_ID} from endpoint ID '{EID}' answered without effect",
+            "COMMAND", command, "INSTANCE_ID", request->hdr.instance_id, "EID",
+            eid);
+        return responder::CmdHandler::ccOnlyResponse(request, PLDM_SUCCESS);
+    }
+
+    Response response;
     switch (command)
     {
         case PLDM_REQUEST_FIRMWARE_DATA:
-            return requestFwData(request, payloadLength);
+            response = requestFwData(request, payloadLength);
+            break;
         case PLDM_TRANSFER_COMPLETE:
-            return transferComplete(request, payloadLength);
+            response = transferComplete(request, payloadLength);
+            break;
         case PLDM_VERIFY_COMPLETE:
-            return verifyComplete(request, payloadLength);
+            response = verifyComplete(request, payloadLength);
+            break;
         case PLDM_APPLY_COMPLETE:
-            return applyComplete(request, payloadLength);
+            response = applyComplete(request, payloadLength);
+            break;
         default:
-            return responder::CmdHandler::ccOnlyResponse(
+            response = responder::CmdHandler::ccOnlyResponse(
                 request, PLDM_ERROR_UNSUPPORTED_PLDM_CMD);
+            break;
     }
+
+    // RequestFirmwareData is idempotent and is handled again when retried
+    const bool nonIdempotent =
+        command == PLDM_TRANSFER_COMPLETE || command == PLDM_VERIFY_COMPLETE ||
+        command == PLDM_APPLY_COMPLETE;
+    lastRequest = LastRequest{
+        command, request->hdr.instance_id, std::chrono::steady_clock::now(),
+        nonIdempotent && response.size() > sizeof(pldm_msg_hdr) &&
+            response[sizeof(pldm_msg_hdr)] == PLDM_SUCCESS};
+    return response;
+}
+
+bool DeviceUpdater::isRetriedRequest(uint8_t command,
+                                     const pldm_msg* request) const
+{
+    // DSP0240 PT3: a responder tracks the instance ID of a request for at most
+    // 6 seconds, a later request with the same instance ID is a new request
+    constexpr auto instanceIdExpiration = std::chrono::seconds(6);
+
+    return lastRequest && lastRequest->handled &&
+           lastRequest->command == command &&
+           lastRequest->instanceId == request->hdr.instance_id &&
+           std::chrono::steady_clock::now() - lastRequest->received <=
+               instanceIdExpiration;
 }
 
 Response DeviceUpdater::requestFwData(const pldm_msg* request,
