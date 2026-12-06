@@ -72,6 +72,12 @@ class DeviceUpdaterTest : public testing::Test
         return deviceUpdater.componentIndex;
     }
 
+    static bool fwDataTimerRunning(const DeviceUpdater& deviceUpdater)
+    {
+        return deviceUpdater.reqFwDataTimer &&
+               deviceUpdater.reqFwDataTimer->isRunning();
+    }
+
     // Send a firmware device request with the given instance ID and payload
     // through DeviceUpdater::handleRequest; returns the completion code
     static uint8_t sendRequest(DeviceUpdater& deviceUpdater, uint8_t command,
@@ -606,4 +612,33 @@ TEST_F(DeviceUpdaterTest, RequestThatFailedIsHandledAgain)
                           {PLDM_FWUP_APPLY_SUCCESS, 0x00, 0x00}),
               PLDM_SUCCESS);
     EXPECT_EQ(componentIndexOf(deviceUpdater), 1);
+}
+
+TEST_F(DeviceUpdaterTest, FirstRequestFwDataIsTimed)
+{
+    DeviceUpdater deviceUpdater(0, package, fwDeviceIDRecord, compImageInfos,
+                                compInfo, 512, nullptr);
+
+    // UpdateComponent accepted: the wait for the first RequestFirmwareData
+    // is bounded, so a device that never starts the transfer cannot hold the
+    // update forever
+    constexpr std::array<uint8_t, sizeof(pldm_msg_hdr) +
+                                      sizeof(pldm_update_component_resp)>
+        updateComponentResp{
+            0x01,
+            0x05,
+            PLDM_UPDATE_COMPONENT,
+            PLDM_SUCCESS,
+            PLDM_CCR_COMP_CAN_BE_UPDATED,
+            0x00,
+            0x00,
+            0x00,
+            0x00,
+            0x00,
+            0x00,
+            0x00};
+    ASSERT_TRUE(deviceUpdater.updateComponent(
+        0, reinterpret_cast<const pldm_msg*>(updateComponentResp.data()),
+        updateComponentResp.size() - sizeof(pldm_msg_hdr)));
+    EXPECT_TRUE(fwDataTimerRunning(deviceUpdater));
 }

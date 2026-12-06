@@ -542,6 +542,11 @@ bool DeviceUpdater::updateComponent(mctp_eid_t eid, const pldm_msg* response,
     events::generateTransferringToComponent(targetPath, pkgVersion);
     componentUpdateStatus[componentIndex] = ComponentUpdateStatus::Accepted;
     createRequestFwDataTimer();
+    // DSP0267 UpdateComponent response: the timers start after the time the
+    // device needs before its first RequestFirmwareData
+    reqFwDataTimer->start(
+        std::chrono::seconds(updateTimeoutSeconds + timeBeforeReqFWData),
+        false);
     return true;
 }
 
