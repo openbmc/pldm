@@ -72,6 +72,48 @@ class DeviceUpdaterTest : public testing::Test
         return deviceUpdater.componentIndex;
     }
 
+    static bool fwDataTimerRunning(const DeviceUpdater& deviceUpdater)
+    {
+        return deviceUpdater.reqFwDataTimer &&
+               deviceUpdater.reqFwDataTimer->isRunning();
+    }
+
+    static std::chrono::seconds fwDataTimeoutOf(
+        const DeviceUpdater& deviceUpdater)
+    {
+        return deviceUpdater.reqFwDataTimeout;
+    }
+
+    static void reqFwDataTimedOut(DeviceUpdater& deviceUpdater)
+    {
+        deviceUpdater.reqFwDataTimedOut();
+    }
+
+    // UpdateComponent response: the component can be updated, and the device
+    // needs timeBeforeReqFwData seconds before its first RequestFirmwareData
+    static bool acceptComponent(DeviceUpdater& deviceUpdater,
+                                uint16_t timeBeforeReqFwData)
+    {
+        const std::array<uint8_t, sizeof(pldm_msg_hdr) +
+                                      sizeof(pldm_update_component_resp)>
+            updateComponentResp{
+                0x01,
+                0x05,
+                PLDM_UPDATE_COMPONENT,
+                PLDM_SUCCESS,
+                PLDM_CCR_COMP_CAN_BE_UPDATED,
+                0x00,
+                0x00,
+                0x00,
+                0x00,
+                0x00,
+                static_cast<uint8_t>(timeBeforeReqFwData),
+                static_cast<uint8_t>(timeBeforeReqFwData >> 8)};
+        return deviceUpdater.updateComponent(
+            0, reinterpret_cast<const pldm_msg*>(updateComponentResp.data()),
+            updateComponentResp.size() - sizeof(pldm_msg_hdr));
+    }
+
     // Send a firmware device request with the given instance ID and payload
     // through DeviceUpdater::handleRequest; returns the completion code
     static uint8_t sendRequest(DeviceUpdater& deviceUpdater, uint8_t command,
@@ -750,6 +792,94 @@ TEST_F(DeviceUpdaterTest, RefusedCancelUpdateComponentAbandonsTheUpdate)
     outstandingCancelComponentResponse(
         deviceUpdater)(0, reinterpret_cast<const pldm_msg*>(cancelResp.data()),
                        cancelResp.size() - sizeof(pldm_msg_hdr));
+    EXPECT_CALL(updateManager, updateDeviceCompletion(0, false)).Times(1);
+    while (sd_event_run(event.get(), 0) > 0)
+    {}
+}
+
+TEST_F(DeviceUpdaterTest, FirstRequestFwDataWaitIncludesTheEstimatedTime)
+{
+    DeviceUpdater deviceUpdater(0, package, fwDeviceIDRecord, compImageInfos,
+                                compInfo, 512, nullptr);
+
+    // UpdateComponent accepted, the device needs 30 seconds before its first
+    // RequestFirmwareData: the wait is bounded by UA_T2 plus that time
+    ASSERT_TRUE(acceptComponent(deviceUpdater, 30));
+    EXPECT_TRUE(fwDataTimerRunning(deviceUpdater));
+    EXPECT_EQ(fwDataTimeoutOf(deviceUpdater), std::chrono::seconds(90));
+
+    // The first RequestFirmwareData restarts the wait with UA_T2 alone
+    constexpr std::array<uint8_t, sizeof(pldm_msg_hdr) +
+                                      sizeof(pldm_request_firmware_data_req)>
+        reqFwDataReq{0x8A, 0x05, 0x15, 0x00, 0x00, 0x00,
+                     0x00, 0x00, 0x02, 0x00, 0x00};
+    auto response = deviceUpdater.requestFwData(
+        reinterpret_cast<const pldm_msg*>(reqFwDataReq.data()),
+        sizeof(pldm_request_firmware_data_req));
+    ASSERT_EQ(response[sizeof(pldm_msg_hdr)], PLDM_SUCCESS);
+    EXPECT_TRUE(fwDataTimerRunning(deviceUpdater));
+    EXPECT_EQ(fwDataTimeoutOf(deviceUpdater), std::chrono::seconds(60));
+}
+
+TEST_F(DeviceUpdaterTest, FirstRequestFwDataWaitWithoutEstimatedTime)
+{
+    DeviceUpdater deviceUpdater(0, package, fwDeviceIDRecord, compImageInfos,
+                                compInfo, 512, nullptr);
+
+    ASSERT_TRUE(acceptComponent(deviceUpdater, 0));
+    EXPECT_TRUE(fwDataTimerRunning(deviceUpdater));
+    EXPECT_EQ(fwDataTimeoutOf(deviceUpdater), std::chrono::seconds(60));
+}
+
+TEST_F(DeviceUpdaterTest, NoFirstRequestFwDataCancelsTheComponent)
+{
+    compImageInfos.push_back(compImageInfos.front());
+    std::get<pkg::ApplicableComponents>(fwDeviceIDRecord) = {0, 1};
+    auto event = sdeventplus::Event::get_new();
+    TestInstanceIdDb instanceIdDb;
+    requester::Handler<requester::Request> reqHandler(
+        nullptr, event, instanceIdDb, false, std::chrono::seconds(1), 2,
+        std::chrono::milliseconds(100));
+    testing::StrictMock<TestUpdateManager> updateManager(event, reqHandler,
+                                                         instanceIdDb);
+    DeviceUpdater deviceUpdater(0, package, fwDeviceIDRecord, compImageInfos,
+                                compInfo, 512, &updateManager);
+    ASSERT_TRUE(acceptComponent(deviceUpdater, 30));
+
+    // The device never sends RequestFirmwareData: the component is cancelled
+    // and the update is not reported, so this updater stays to handle the
+    // CancelUpdateComponent response
+    reqFwDataTimedOut(deviceUpdater);
+
+    // The device accepts CancelUpdateComponent: the update goes on with the
+    // next component
+    constexpr std::array<uint8_t, sizeof(pldm_msg_hdr) + 1> cancelResp{
+        0x01, 0x05, PLDM_CANCEL_UPDATE_COMPONENT, PLDM_SUCCESS};
+    outstandingCancelComponentResponse(
+        deviceUpdater)(0, reinterpret_cast<const pldm_msg*>(cancelResp.data()),
+                       cancelResp.size() - sizeof(pldm_msg_hdr));
+    EXPECT_EQ(componentIndexOf(deviceUpdater), 1);
+}
+
+TEST_F(DeviceUpdaterTest, NoFirstRequestFwDataEndsTheUpdateOnce)
+{
+    auto event = sdeventplus::Event::get_new();
+    TestInstanceIdDb instanceIdDb;
+    requester::Handler<requester::Request> reqHandler(
+        nullptr, event, instanceIdDb, false, std::chrono::seconds(1), 2,
+        std::chrono::milliseconds(100));
+    testing::StrictMock<TestUpdateManager> updateManager(event, reqHandler,
+                                                         instanceIdDb);
+    DeviceUpdater deviceUpdater(0, package, fwDeviceIDRecord, compImageInfos,
+                                compInfo, 512, &updateManager);
+    ASSERT_TRUE(acceptComponent(deviceUpdater, 30));
+
+    // Not reported while the timeout is handled
+    reqFwDataTimedOut(deviceUpdater);
+
+    // CancelUpdateComponent, then CancelUpdate, cannot be sent without a
+    // transport: the update is abandoned and reported failed once
+    testing::Mock::VerifyAndClearExpectations(&updateManager);
     EXPECT_CALL(updateManager, updateDeviceCompletion(0, false)).Times(1);
     while (sd_event_run(event.get(), 0) > 0)
     {}

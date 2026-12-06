@@ -542,18 +542,29 @@ bool DeviceUpdater::updateComponent(mctp_eid_t eid, const pldm_msg* response,
     events::generateTransferringToComponent(targetPath, pkgVersion);
     componentUpdateStatus[componentIndex] = ComponentUpdateStatus::Accepted;
     createRequestFwDataTimer();
+    // DSP0267 UpdateComponent response: the timers start after the time the
+    // device needs before its first RequestFirmwareData
+    reqFwDataTimeout = std::chrono::seconds(updateTimeoutSeconds) +
+                       std::chrono::seconds(timeBeforeReqFWData);
+    reqFwDataTimer->start(reqFwDataTimeout, false);
     return true;
 }
 
 void DeviceUpdater::createRequestFwDataTimer()
 {
     reqFwDataTimer = std::make_unique<sdbusplus::Timer>([this]() -> void {
-        error(
-            "No firmware data request from endpoint ID '{EID}' at component index '{COMPONENT_INDEX}' in time",
-            "EID", eid, "COMPONENT_INDEX", componentIndex);
-        events::generateTransferFailed(targetPath, pkgVersion);
-        cancelComponentUpdate();
+        reqFwDataTimedOut();
     });
+}
+
+void DeviceUpdater::reqFwDataTimedOut()
+{
+    error(
+        "No firmware data request from endpoint ID '{EID}' at component index '{COMPONENT_INDEX}' in {TIMEOUT} seconds",
+        "EID", eid, "COMPONENT_INDEX", componentIndex, "TIMEOUT",
+        reqFwDataTimeout.count());
+    events::generateTransferFailed(targetPath, pkgVersion);
+    cancelComponentUpdate();
 }
 
 Response DeviceUpdater::handleRequest(uint8_t command, const pldm_msg* request,
@@ -747,8 +758,8 @@ Response DeviceUpdater::requestFwData(const pldm_msg* request,
 
     if (reqFwDataTimer)
     {
-        reqFwDataTimer->start(std::chrono::seconds(updateTimeoutSeconds),
-                              false);
+        reqFwDataTimeout = std::chrono::seconds(updateTimeoutSeconds);
+        reqFwDataTimer->start(reqFwDataTimeout, false);
     }
     else
     {
