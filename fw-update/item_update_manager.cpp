@@ -279,16 +279,27 @@ void ItemUpdateManager::teardownUpdate()
     lastProgress = 0;
 }
 
-Response ItemUpdateManager::handleRequest(
+std::optional<Response> ItemUpdateManager::tryHandleRequest(
     mctp_eid_t eid, uint8_t command, const pldm_msg* request, size_t reqMsgLen)
 {
     if (eid != this->eid || !deviceUpdater)
     {
-        return responder::CmdHandler::ccOnlyResponse(
-            request, PLDM_FWUP_COMMAND_NOT_EXPECTED);
+        return std::nullopt;
     }
 
     return deviceUpdater->handleRequest(command, request, reqMsgLen);
+}
+
+Response ItemUpdateManager::handleRequest(
+    mctp_eid_t eid, uint8_t command, const pldm_msg* request, size_t reqMsgLen)
+{
+    if (auto response = tryHandleRequest(eid, command, request, reqMsgLen))
+    {
+        return *response;
+    }
+
+    return responder::CmdHandler::ccOnlyResponse(
+        request, PLDM_FWUP_COMMAND_NOT_EXPECTED);
 }
 
 void ItemUpdateManager::activatePackage()

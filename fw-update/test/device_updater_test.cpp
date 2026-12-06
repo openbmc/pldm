@@ -50,6 +50,49 @@ class DeviceUpdaterTest : public testing::Test
         compInfo = {{std::make_pair(10, 100), 1}};
     }
 
+    static std::chrono::seconds initialTimeout(uint16_t timeBeforeReqFWData)
+    {
+        return DeviceUpdater::initialRequestFwDataTimeout(timeBeforeReqFWData);
+    }
+
+    static bool isReqFwDataTimerRunning(const DeviceUpdater& updater)
+    {
+        return updater.reqFwDataTimer && updater.reqFwDataTimer->isRunning();
+    }
+
+    static void triggerReqFwDataTimeout(DeviceUpdater& updater)
+    {
+        updater.onRequestFwDataTimeout();
+    }
+
+    static ComponentUpdateStatus componentStatus(const DeviceUpdater& updater,
+                                                 size_t index)
+    {
+        return updater.componentUpdateStatus.at(index);
+    }
+
+    static std::weak_ptr<bool> lifetimeWeakToken(const DeviceUpdater& updater)
+    {
+        return updater.lifetimeToken;
+    }
+
+    static bool isUpdateAbandoned(const DeviceUpdater& updater)
+    {
+        return updater.updateAbandoned;
+    }
+
+    static bool hasPendingDefer(const DeviceUpdater& updater)
+    {
+        return static_cast<bool>(updater.pldmRequest);
+    }
+
+    static void startShortReqFwDataTimer(DeviceUpdater& updater,
+                                         std::chrono::milliseconds duration)
+    {
+        updater.createRequestFwDataTimer();
+        updater.reqFwDataTimer->start(duration, false);
+    }
+
     int fd = -1;
     std::ifstream package;
     pkg::FirmwareDeviceIDRecord fwDeviceIDRecord;
@@ -401,4 +444,259 @@ TEST(UpdateProgress, RejectInvalidTransfers)
 
     UpdateProgress empty(0);
     EXPECT_FALSE(empty.reportFwUpdate(0));
+}
+
+TEST_F(DeviceUpdaterTest, InitialDataTimerIncludesEstimatedTime)
+{
+    EXPECT_EQ(initialTimeout(0), std::chrono::seconds(60));
+    EXPECT_EQ(initialTimeout(120), std::chrono::seconds(180));
+
+    DeviceUpdater deviceUpdater(0, package, fwDeviceIDRecord, compImageInfos,
+                                compInfo, 512, &updateManager);
+
+    // UpdateComponent response: header + CC(0) + CompCompat(0=can update) +
+    // CompCompatCode(0) + UpdateOptionFlagsEnabled(0) +
+    // EstimatedTimeBeforeSendingRequestFirmwareData(120 = 0x0078 LE)
+    constexpr std::array<uint8_t, sizeof(pldm_msg_hdr) +
+                                      sizeof(pldm_update_component_resp)>
+        updateComponentResp{0x0A, 0x05, PLDM_UPDATE_COMPONENT,
+                            0x00, 0x00, 0x00,
+                            0x00, 0x00, 0x00,
+                            0x00, 0x78, 0x00};
+    EXPECT_TRUE(deviceUpdater.updateComponent(
+        0, reinterpret_cast<const pldm_msg*>(updateComponentResp.data()),
+        sizeof(pldm_update_component_resp)));
+    EXPECT_TRUE(isReqFwDataTimerRunning(deviceUpdater));
+    EXPECT_EQ(componentStatus(deviceUpdater, 0),
+              ComponentUpdateStatus::Accepted);
+}
+
+TEST_F(DeviceUpdaterTest, InitialDataTimerTimeoutDefersCancelUpdate)
+{
+    constexpr mctp_eid_t eid = 1;
+    auto event = sdeventplus::Event::get_default();
+    TestInstanceIdDb instanceIdDb;
+    requester::Handler<requester::Request> reqHandler(
+        nullptr, event, instanceIdDb, false, std::chrono::seconds(1), 2,
+        std::chrono::milliseconds(100));
+    testing::StrictMock<TestUpdateManager> updateManager(event, reqHandler,
+                                                         instanceIdDb);
+    DeviceUpdater deviceUpdater(eid, package, fwDeviceIDRecord, compImageInfos,
+                                compInfo, 512, &updateManager);
+
+    constexpr std::array<uint8_t, sizeof(pldm_msg_hdr) +
+                                      sizeof(pldm_update_component_resp)>
+        updateComponentResp{0x0A, 0x05, PLDM_UPDATE_COMPONENT,
+                            0x00, 0x00, 0x00,
+                            0x00, 0x00, 0x00,
+                            0x00, 0x78, 0x00};
+    ASSERT_TRUE(deviceUpdater.updateComponent(
+        eid, reinterpret_cast<const pldm_msg*>(updateComponentResp.data()),
+        sizeof(pldm_update_component_resp)));
+    ASSERT_TRUE(isReqFwDataTimerRunning(deviceUpdater));
+
+    // Timeout must not report completion synchronously before CancelUpdate runs
+    triggerReqFwDataTimeout(deviceUpdater);
+    EXPECT_TRUE(isUpdateAbandoned(deviceUpdater));
+    EXPECT_FALSE(isReqFwDataTimerRunning(deviceUpdater));
+    EXPECT_TRUE(hasPendingDefer(deviceUpdater));
+    EXPECT_EQ(componentStatus(deviceUpdater, 0), ComponentUpdateStatus::Failed);
+
+    const auto streamPosBefore = package.tellg();
+
+    constexpr std::array<uint8_t, sizeof(pldm_msg_hdr) +
+                                      sizeof(pldm_request_firmware_data_req)>
+        reqFwDataReq{0x8A, 0x05, PLDM_REQUEST_FIRMWARE_DATA,
+                     0x00, 0x00, 0x00,
+                     0x00, 0x00, 0x02,
+                     0x00, 0x00};
+    EXPECT_EQ(deviceUpdater.handleRequest(
+                  PLDM_REQUEST_FIRMWARE_DATA,
+                  reinterpret_cast<const pldm_msg*>(reqFwDataReq.data()),
+                  sizeof(pldm_request_firmware_data_req)),
+              (Response{0x0A, 0x05, PLDM_REQUEST_FIRMWARE_DATA,
+                        PLDM_FWUP_COMMAND_NOT_EXPECTED}));
+    EXPECT_EQ(package.tellg(), streamPosBefore);
+    EXPECT_EQ(deviceUpdater.getProgress(), 0);
+    EXPECT_FALSE(isReqFwDataTimerRunning(deviceUpdater));
+
+    constexpr std::array<uint8_t, sizeof(pldm_msg_hdr) + sizeof(uint8_t)>
+        transferCompleteReq{0x8B, 0x05, PLDM_TRANSFER_COMPLETE,
+                            PLDM_FWUP_TRANSFER_SUCCESS};
+    EXPECT_EQ(deviceUpdater.handleRequest(
+                  PLDM_TRANSFER_COMPLETE,
+                  reinterpret_cast<const pldm_msg*>(transferCompleteReq.data()),
+                  sizeof(uint8_t)),
+              (Response{0x0B, 0x05, PLDM_TRANSFER_COMPLETE,
+                        PLDM_FWUP_COMMAND_NOT_EXPECTED}));
+
+    constexpr std::array<uint8_t, sizeof(pldm_msg_hdr) + sizeof(uint8_t)>
+        verifyCompleteReq{0x8C, 0x05, PLDM_VERIFY_COMPLETE,
+                          PLDM_FWUP_VERIFY_SUCCESS};
+    EXPECT_EQ(deviceUpdater.handleRequest(
+                  PLDM_VERIFY_COMPLETE,
+                  reinterpret_cast<const pldm_msg*>(verifyCompleteReq.data()),
+                  sizeof(uint8_t)),
+              (Response{0x0C, 0x05, PLDM_VERIFY_COMPLETE,
+                        PLDM_FWUP_COMMAND_NOT_EXPECTED}));
+
+    constexpr std::array<uint8_t,
+                         sizeof(pldm_msg_hdr) + sizeof(pldm_apply_complete_req)>
+        applyCompleteReq{
+            0x8D, 0x05, PLDM_APPLY_COMPLETE, PLDM_FWUP_APPLY_SUCCESS,
+            0x00, 0x00};
+    EXPECT_EQ(deviceUpdater.handleRequest(
+                  PLDM_APPLY_COMPLETE,
+                  reinterpret_cast<const pldm_msg*>(applyCompleteReq.data()),
+                  sizeof(pldm_apply_complete_req)),
+              (Response{0x0D, 0x05, PLDM_APPLY_COMPLETE,
+                        PLDM_FWUP_COMMAND_NOT_EXPECTED}));
+    EXPECT_TRUE(hasPendingDefer(deviceUpdater));
+
+    constexpr std::array<uint8_t, sizeof(pldm_msg_hdr)> unknownReq{
+        0x8E, 0x05, PLDM_REQUEST_UPDATE};
+    EXPECT_EQ(deviceUpdater.handleRequest(
+                  PLDM_REQUEST_UPDATE,
+                  reinterpret_cast<const pldm_msg*>(unknownReq.data()), 0),
+              (Response{0x0E, 0x05, PLDM_REQUEST_UPDATE,
+                        PLDM_ERROR_UNSUPPORTED_PLDM_CMD}));
+
+    // Running the deferred sendCancelUpdateRequest reports completion once when
+    // sending fails (no transport in unit test)
+    EXPECT_CALL(updateManager, updateDeviceCompletion(eid, false)).Times(1);
+    sd_event_run(event.get(), std::chrono::microseconds(100000).count());
+}
+
+TEST_F(DeviceUpdaterTest, CancelUpdateCompletionKeepsCancellationGate)
+{
+    constexpr mctp_eid_t eid = 1;
+    auto event = sdeventplus::Event::get_default();
+    TestInstanceIdDb instanceIdDb;
+    requester::Handler<requester::Request> reqHandler(
+        nullptr, event, instanceIdDb, false, std::chrono::seconds(1), 2,
+        std::chrono::milliseconds(100));
+    testing::StrictMock<TestUpdateManager> updateManager(event, reqHandler,
+                                                         instanceIdDb);
+    DeviceUpdater deviceUpdater(eid, package, fwDeviceIDRecord, compImageInfos,
+                                compInfo, 512, &updateManager);
+
+    triggerReqFwDataTimeout(deviceUpdater);
+    EXPECT_TRUE(isUpdateAbandoned(deviceUpdater));
+
+    constexpr std::array<uint8_t, sizeof(pldm_msg_hdr) + sizeof(uint8_t)>
+        cancelResp{0x01, 0x05, PLDM_CANCEL_UPDATE, PLDM_SUCCESS};
+    EXPECT_CALL(updateManager, updateDeviceCompletion(eid, false)).Times(1);
+    deviceUpdater.cancelUpdate(
+        eid, reinterpret_cast<const pldm_msg*>(cancelResp.data()),
+        sizeof(uint8_t));
+
+    EXPECT_TRUE(isUpdateAbandoned(deviceUpdater));
+    constexpr std::array<uint8_t, sizeof(pldm_msg_hdr) +
+                                      sizeof(pldm_request_firmware_data_req)>
+        reqFwDataReq{0x8A, 0x05, PLDM_REQUEST_FIRMWARE_DATA,
+                     0x00, 0x00, 0x00,
+                     0x00, 0x00, 0x02,
+                     0x00, 0x00};
+    EXPECT_EQ(deviceUpdater.handleRequest(
+                  PLDM_REQUEST_FIRMWARE_DATA,
+                  reinterpret_cast<const pldm_msg*>(reqFwDataReq.data()),
+                  sizeof(pldm_request_firmware_data_req)),
+              (Response{0x0A, 0x05, PLDM_REQUEST_FIRMWARE_DATA,
+                        PLDM_FWUP_COMMAND_NOT_EXPECTED}));
+    EXPECT_EQ(deviceUpdater.getProgress(), 0);
+}
+
+TEST_F(DeviceUpdaterTest, ShortTimerDispatchTriggersCancellationGate)
+{
+    constexpr mctp_eid_t eid = 1;
+    auto event = sdeventplus::Event::get_default();
+    TestInstanceIdDb instanceIdDb;
+    requester::Handler<requester::Request> reqHandler(
+        nullptr, event, instanceIdDb, false, std::chrono::seconds(1), 2,
+        std::chrono::milliseconds(100));
+    testing::StrictMock<TestUpdateManager> updateManager(event, reqHandler,
+                                                         instanceIdDb);
+    DeviceUpdater deviceUpdater(eid, package, fwDeviceIDRecord, compImageInfos,
+                                compInfo, 512, &updateManager);
+
+    EXPECT_FALSE(isUpdateAbandoned(deviceUpdater));
+    startShortReqFwDataTimer(deviceUpdater, std::chrono::milliseconds(1));
+    ASSERT_TRUE(isReqFwDataTimerRunning(deviceUpdater));
+
+    EXPECT_CALL(updateManager, updateDeviceCompletion(eid, false)).Times(1);
+    for (int i = 0; i < 50 && !isUpdateAbandoned(deviceUpdater); ++i)
+    {
+        sd_event_run(event.get(), std::chrono::milliseconds(5).count() * 1000);
+    }
+    ASSERT_TRUE(isUpdateAbandoned(deviceUpdater));
+    EXPECT_FALSE(isReqFwDataTimerRunning(deviceUpdater));
+
+    // Drain the deferred sendCancelUpdateRequest
+    sd_event_run(event.get(), std::chrono::microseconds(100000).count());
+
+    constexpr std::array<uint8_t, sizeof(pldm_msg_hdr) +
+                                      sizeof(pldm_request_firmware_data_req)>
+        reqFwDataReq{0x8A, 0x05, PLDM_REQUEST_FIRMWARE_DATA,
+                     0x00, 0x00, 0x00,
+                     0x00, 0x00, 0x02,
+                     0x00, 0x00};
+    EXPECT_EQ(deviceUpdater.handleRequest(
+                  PLDM_REQUEST_FIRMWARE_DATA,
+                  reinterpret_cast<const pldm_msg*>(reqFwDataReq.data()),
+                  sizeof(pldm_request_firmware_data_req)),
+              (Response{0x0A, 0x05, PLDM_REQUEST_FIRMWARE_DATA,
+                        PLDM_FWUP_COMMAND_NOT_EXPECTED}));
+
+    // Verify normal flow on a fresh updater still transfers data and stops
+    // timer on TransferComplete
+    DeviceUpdater normalUpdater(0, package, fwDeviceIDRecord, compImageInfos,
+                                compInfo, 512, &updateManager);
+    EXPECT_FALSE(isUpdateAbandoned(normalUpdater));
+    auto dataResp = normalUpdater.handleRequest(
+        PLDM_REQUEST_FIRMWARE_DATA,
+        reinterpret_cast<const pldm_msg*>(reqFwDataReq.data()),
+        sizeof(pldm_request_firmware_data_req));
+    ASSERT_GT(dataResp.size(), sizeof(pldm_msg_hdr));
+    EXPECT_EQ(dataResp[sizeof(pldm_msg_hdr)], PLDM_SUCCESS);
+    EXPECT_EQ(normalUpdater.getProgress(), 48);
+    EXPECT_TRUE(isReqFwDataTimerRunning(normalUpdater));
+
+    constexpr std::array<uint8_t, sizeof(pldm_msg_hdr) + sizeof(uint8_t)>
+        transferCompleteReq{0x8B, 0x05, PLDM_TRANSFER_COMPLETE,
+                            PLDM_FWUP_TRANSFER_SUCCESS};
+    auto xferResp = normalUpdater.handleRequest(
+        PLDM_TRANSFER_COMPLETE,
+        reinterpret_cast<const pldm_msg*>(transferCompleteReq.data()),
+        sizeof(uint8_t));
+    EXPECT_EQ(xferResp,
+              (Response{0x0B, 0x05, PLDM_TRANSFER_COMPLETE, PLDM_SUCCESS}));
+    EXPECT_FALSE(isReqFwDataTimerRunning(normalUpdater));
+}
+
+TEST_F(DeviceUpdaterTest, CancelUpdateTimeoutReportsCompletionOnce)
+{
+    constexpr mctp_eid_t eid = 1;
+    auto event = sdeventplus::Event::get_default();
+    TestInstanceIdDb instanceIdDb;
+    requester::Handler<requester::Request> reqHandler(
+        nullptr, event, instanceIdDb, false, std::chrono::seconds(1), 2,
+        std::chrono::milliseconds(100));
+    testing::StrictMock<TestUpdateManager> updateManager(event, reqHandler,
+                                                         instanceIdDb);
+    DeviceUpdater deviceUpdater(eid, package, fwDeviceIDRecord, compImageInfos,
+                                compInfo, 512, &updateManager);
+
+    EXPECT_CALL(updateManager, updateDeviceCompletion(eid, false)).Times(1);
+    deviceUpdater.cancelUpdate(eid, nullptr, 0);
+}
+
+TEST_F(DeviceUpdaterTest, LifetimeTokenExpiresOnDestruction)
+{
+    auto deviceUpdater = std::make_unique<DeviceUpdater>(
+        0, package, fwDeviceIDRecord, compImageInfos, compInfo, 512,
+        &updateManager);
+    auto weak = lifetimeWeakToken(*deviceUpdater);
+    EXPECT_FALSE(weak.expired());
+    deviceUpdater.reset();
+    EXPECT_TRUE(weak.expired());
 }

@@ -11,9 +11,12 @@
 #include <sdeventplus/source/event.hpp>
 
 #include <expected>
+#include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
+
+class DeviceUpdaterTest;
 
 namespace pldm
 {
@@ -129,6 +132,8 @@ class UpdateProgress
 class DeviceUpdater
 {
   public:
+    friend class ::DeviceUpdaterTest;
+
     DeviceUpdater() = delete;
     DeviceUpdater(const DeviceUpdater&) = delete;
     DeviceUpdater(DeviceUpdater&&) = default;
@@ -356,6 +361,23 @@ class DeviceUpdater
      */
     void createRequestFwDataTimer();
 
+    /**
+     * @brief Handle RequestFirmwareData timeout (UA_T2) by abandoning the
+     *        update and sending CancelUpdate
+     */
+    void onRequestFwDataTimeout();
+
+    /**
+     * @brief Compute the initial RequestFirmwareData timeout as
+     *        UA_T2 plus EstimatedTimeBeforeSendingRequestFirmwareData
+     */
+    static constexpr std::chrono::seconds initialRequestFwDataTimeout(
+        uint16_t timeBeforeReqFWData)
+    {
+        return std::chrono::seconds(
+            static_cast<uint32_t>(updateTimeoutSeconds) + timeBeforeReqFWData);
+    }
+
     /** @brief Endpoint ID of the firmware device */
     mctp_eid_t eid;
 
@@ -430,6 +452,19 @@ class DeviceUpdater
      *        the device level
      */
     bool activationComplete;
+
+    /**
+     * @brief Whether the device update has been abandoned and CancelUpdate
+     *        has been initiated; subsequent FD-initiated requests are rejected
+     *        with PLDM_FWUP_COMMAND_NOT_EXPECTED until destruction
+     */
+    bool updateAbandoned = false;
+
+    /**
+     * @brief Lifetime guard for async request callbacks registered with
+     *        requester::Handler
+     */
+    std::shared_ptr<bool> lifetimeToken = std::make_shared<bool>(true);
 };
 
 } // namespace fw_update

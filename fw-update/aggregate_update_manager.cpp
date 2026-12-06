@@ -1,7 +1,5 @@
 #include "aggregate_update_manager.hpp"
 
-#include "common/start_lifetime_as.hpp"
-
 #include <memory>
 
 namespace pldm::fw_update
@@ -10,16 +8,12 @@ namespace pldm::fw_update
 Response AggregateUpdateManager::handleRequest(
     mctp_eid_t eid, uint8_t command, const pldm_msg* request, size_t reqMsgLen)
 {
-    Response response;
     for (auto& [_, updateManager] : updateManagers)
     {
-        response =
-            updateManager->handleRequest(eid, command, request, reqMsgLen);
-        auto relayedResponseMsg =
-            std::start_lifetime_as<pldm_msg>(response.data());
-        if (relayedResponseMsg->payload[0] != PLDM_FWUP_COMMAND_NOT_EXPECTED)
+        if (auto response = updateManager->tryHandleRequest(eid, command,
+                                                            request, reqMsgLen))
         {
-            return response;
+            return *response;
         }
     }
     return UpdateManager::handleRequest(eid, command, request, reqMsgLen);

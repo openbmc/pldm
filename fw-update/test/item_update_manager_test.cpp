@@ -1,4 +1,5 @@
 #include "common/types.hpp"
+#include "fw-update/aggregate_update_manager.hpp"
 #include "fw-update/item_update_manager.hpp"
 #include "test/test_instance_id.hpp"
 
@@ -43,6 +44,34 @@ class ItemUpdateManagerTest : public testing::Test
     static ActivationProgress* progressOf(ItemUpdateManager& manager)
     {
         return manager.activationProgress.get();
+    }
+
+    static ItemUpdateManager& itemManagerAt(AggregateUpdateManager& aggregate,
+                                            const SoftwareIdentifier& id)
+    {
+        return *aggregate.updateManagers.at(id);
+    }
+
+    static void abandonItemUpdate(ItemUpdateManager& manager)
+    {
+        ASSERT_NE(manager.deviceUpdater, nullptr);
+        constexpr std::array<uint8_t, sizeof(pldm_msg_hdr) +
+                                          sizeof(pldm_update_component_resp)>
+            declineResp{0x0A,
+                        0x05,
+                        PLDM_UPDATE_COMPONENT,
+                        0x00,
+                        PLDM_CCR_COMP_CANNOT_BE_UPDATED,
+                        0x00,
+                        0x00,
+                        0x00,
+                        0x00,
+                        0x00,
+                        0x00,
+                        0x00};
+        ASSERT_TRUE(manager.deviceUpdater->updateComponent(
+            eid, reinterpret_cast<const pldm_msg*>(declineResp.data()),
+            sizeof(pldm_update_component_resp)));
     }
 
     // StartUpdate defers the package processing to the event loop
@@ -130,4 +159,90 @@ TEST_F(ItemUpdateManagerTest, activationProgressRestartsAfterTeardown)
     ASSERT_GT(response.size(), sizeof(pldm_msg));
     EXPECT_EQ(response[sizeof(pldm_msg_hdr)], PLDM_SUCCESS);
     EXPECT_EQ(progressOf(manager)->progress(), 48);
+}
+
+TEST_F(ItemUpdateManagerTest, abandonedItemStopsAggregateRouting)
+{
+    DescriptorMap descriptorMap{{eid, descriptors}};
+    ComponentInfoMap componentInfoMap{{eid, componentInfo}};
+    AggregateUpdateManager aggregate(event, handler, instanceIdDb,
+                                     descriptorMap, componentInfoMap);
+
+    const SoftwareIdentifier firstId{eid, 10};
+    const SoftwareIdentifier secondId{eid, 11};
+    aggregate.createUpdateManager(firstId, descriptors, componentInfo, objPath,
+                                  "sw1");
+    aggregate.createUpdateManager(secondId, descriptors, componentInfo, objPath,
+                                  "sw2");
+
+    auto& first = itemManagerAt(aggregate, firstId);
+    auto& second = itemManagerAt(aggregate, secondId);
+    startUpdate(first);
+    startUpdate(second);
+    ASSERT_NE(progressOf(first), nullptr);
+    ASSERT_NE(progressOf(second), nullptr);
+
+    abandonItemUpdate(first);
+
+    constexpr uint32_t length = 512;
+    std::array<uint8_t,
+               sizeof(pldm_msg_hdr) + sizeof(pldm_request_firmware_data_req)>
+        reqFwDataReq{0x8A, 0x05, PLDM_REQUEST_FIRMWARE_DATA};
+    uint8_t* payload = reqFwDataReq.data() + sizeof(pldm_msg_hdr);
+    for (size_t i = 0; i < sizeof(uint32_t); ++i)
+    {
+        payload[i] = 0;
+        payload[i + sizeof(uint32_t)] = (length >> (8 * i)) & 0xFF;
+    }
+    auto response = aggregate.handleRequest(
+        eid, PLDM_REQUEST_FIRMWARE_DATA,
+        reinterpret_cast<const pldm_msg*>(reqFwDataReq.data()),
+        sizeof(pldm_request_firmware_data_req));
+
+    EXPECT_EQ(response, (Response{0x0A, 0x05, PLDM_REQUEST_FIRMWARE_DATA,
+                                  PLDM_FWUP_COMMAND_NOT_EXPECTED}));
+    EXPECT_EQ(progressOf(first)->progress(), 0);
+    EXPECT_EQ(progressOf(second)->progress(), 0);
+}
+
+TEST_F(ItemUpdateManagerTest, aggregateRoutingSkipsMismatchedAndInactiveItems)
+{
+    constexpr mctp_eid_t otherEid = 2;
+    DescriptorMap descriptorMap{{eid, descriptors}};
+    ComponentInfoMap componentInfoMap{{eid, componentInfo}};
+    AggregateUpdateManager aggregate(event, handler, instanceIdDb,
+                                     descriptorMap, componentInfoMap);
+
+    const SoftwareIdentifier wrongEidId{otherEid, 10};
+    const SoftwareIdentifier inactiveId{eid, 11};
+    const SoftwareIdentifier activeId{eid, 12};
+    aggregate.createUpdateManager(wrongEidId, descriptors, componentInfo,
+                                  objPath, "sw1");
+    aggregate.createUpdateManager(inactiveId, descriptors, componentInfo,
+                                  objPath, "sw2");
+    aggregate.createUpdateManager(activeId, descriptors, componentInfo, objPath,
+                                  "sw3");
+
+    auto& active = itemManagerAt(aggregate, activeId);
+    startUpdate(active);
+    ASSERT_NE(progressOf(active), nullptr);
+
+    constexpr uint32_t length = 512;
+    std::array<uint8_t,
+               sizeof(pldm_msg_hdr) + sizeof(pldm_request_firmware_data_req)>
+        reqFwDataReq{0x8A, 0x05, PLDM_REQUEST_FIRMWARE_DATA};
+    uint8_t* payload = reqFwDataReq.data() + sizeof(pldm_msg_hdr);
+    for (size_t i = 0; i < sizeof(uint32_t); ++i)
+    {
+        payload[i] = 0;
+        payload[i + sizeof(uint32_t)] = (length >> (8 * i)) & 0xFF;
+    }
+    auto response = aggregate.handleRequest(
+        eid, PLDM_REQUEST_FIRMWARE_DATA,
+        reinterpret_cast<const pldm_msg*>(reqFwDataReq.data()),
+        sizeof(pldm_request_firmware_data_req));
+
+    ASSERT_GT(response.size(), sizeof(pldm_msg_hdr));
+    EXPECT_EQ(response[sizeof(pldm_msg_hdr)], PLDM_SUCCESS);
+    EXPECT_EQ(progressOf(active)->progress(), 48);
 }
