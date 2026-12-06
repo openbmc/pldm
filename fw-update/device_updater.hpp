@@ -368,6 +368,12 @@ class DeviceUpdater
     void createRequestFwDataTimer();
 
     /**
+     * @brief The firmware device did not send RequestFirmwareData in time:
+     *        fail the component and cancel it with CancelUpdateComponent
+     */
+    void reqFwDataTimedOut();
+
+    /**
      * @brief Whether a request of the firmware device is a retry of the
      *        TransferComplete, VerifyComplete or ApplyComplete request that
      *        was handled last
@@ -498,6 +504,13 @@ class DeviceUpdater
      *
      */
     std::unique_ptr<sdbusplus::Timer> reqFwDataTimer;
+
+    /**
+     * @brief Time the firmware device has for its next RequestFirmwareData:
+     *        UA_T2, plus EstimatedTimeBeforeSendingRequestFirmwareData from
+     *        the UpdateComponent response before the first one
+     */
+    std::chrono::seconds reqFwDataTimeout{updateTimeoutSeconds};
     /**
      * @brief a list of UpdateProgress objects, one for each firmware component
      *         applicable to this device
