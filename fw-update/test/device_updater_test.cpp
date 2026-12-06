@@ -77,6 +77,12 @@ class DeviceUpdaterTest : public testing::Test
         deviceUpdater.sendUpdateComponentRequest(0);
     }
 
+    static bool completionTimerRunning(const DeviceUpdater& deviceUpdater)
+    {
+        return deviceUpdater.completionTimer &&
+               deviceUpdater.completionTimer->isRunning();
+    }
+
     static bool fwDataTimerRunning(const DeviceUpdater& deviceUpdater)
     {
         return deviceUpdater.reqFwDataTimer &&
@@ -768,4 +774,33 @@ TEST_F(DeviceUpdaterTest, UpdateComponentNotSentCancelsTheUpdate)
     testing::Mock::VerifyAndClearExpectations(&updateManager);
     EXPECT_CALL(updateManager, updateDeviceCompletion(0, false));
     EXPECT_GT(sd_event_run(event.get(), 0), 0);
+}
+
+TEST_F(DeviceUpdaterTest, WaitsForVerifyAndApplyCompleteAreTimed)
+{
+    DeviceUpdater deviceUpdater(0, package, fwDeviceIDRecord, compImageInfos,
+                                compInfo, 512, nullptr);
+    EXPECT_FALSE(completionTimerRunning(deviceUpdater));
+
+    EXPECT_EQ(sendRequest(deviceUpdater, PLDM_TRANSFER_COMPLETE, 1,
+                          {PLDM_FWUP_TRANSFER_SUCCESS}),
+              PLDM_SUCCESS);
+    // A device that never sends VerifyComplete cannot hold the update
+    EXPECT_TRUE(completionTimerRunning(deviceUpdater));
+
+    // A malformed VerifyComplete leaves the wait timed
+    EXPECT_EQ(sendRequest(deviceUpdater, PLDM_VERIFY_COMPLETE, 2, {}),
+              PLDM_ERROR_INVALID_DATA);
+    EXPECT_TRUE(completionTimerRunning(deviceUpdater));
+
+    EXPECT_EQ(sendRequest(deviceUpdater, PLDM_VERIFY_COMPLETE, 3,
+                          {PLDM_FWUP_VERIFY_SUCCESS}),
+              PLDM_SUCCESS);
+    // Nor one that never sends ApplyComplete
+    EXPECT_TRUE(completionTimerRunning(deviceUpdater));
+
+    EXPECT_EQ(sendRequest(deviceUpdater, PLDM_APPLY_COMPLETE, 4,
+                          {PLDM_FWUP_APPLY_SUCCESS, 0x00, 0x00}),
+              PLDM_SUCCESS);
+    EXPECT_FALSE(completionTimerRunning(deviceUpdater));
 }
