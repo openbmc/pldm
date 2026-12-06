@@ -1,0 +1,38 @@
+{
+  "comments": [
+    {
+      "unresolved": true,
+      "key": {
+        "uuid": "435d3c84_64542b64",
+        "filename": "fw-update/device_updater.cpp",
+        "patchSetId": 2
+      },
+      "lineNbr": 547,
+      "author": {
+        "id": 1003195
+      },
+      "writtenOn": "2026-12-06T16:50:01Z",
+      "side": 1,
+      "message": "When this new timer expires, the existing callback sends CancelUpdateComponent and immediately completes the update. For an item update, could the updater be released before the cancellation response is handled, leaving the device in update mode and causing a retry to fail? I see that follow-up change 98113 addresses this path. Could we ensure that fix is included before this change is deployed?",
+      "revId": "03383faeeec0c2e88f057a6b8acfaf20c87ee416",
+      "serverId": "adbd0a64-1f21-4d83-b585-671fe73cb6e4"
+    },
+    {
+      "unresolved": true,
+      "key": {
+        "uuid": "e3c6bca6_7812a138",
+        "filename": "fw-update/test/device_updater_test.cpp",
+        "patchSetId": 2
+      },
+      "lineNbr": 643,
+      "author": {
+        "id": 1003195
+      },
+      "writtenOn": "2026-12-06T16:50:01Z",
+      "side": 1,
+      "message": "Could we also test a nonzero EstimatedTimeBeforeSendingRequestFirmwareData and verify the resulting deadline? The current test checks that the timer is running, but would still pass if the estimated preparation time were ignored. A focused expiry/cancellation test would also help verify the intended recovery.",
+      "revId": "03383faeeec0c2e88f057a6b8acfaf20c87ee416",
+      "serverId": "adbd0a64-1f21-4d83-b585-671fe73cb6e4"
+    }
+  ]
+}
