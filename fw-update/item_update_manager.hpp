@@ -84,6 +84,21 @@ class ItemUpdateManager : public UpdateManagerBase, public ItemUpdateIntf
     {}
 
     /**
+     * @brief Try to handle PLDM requests if this manager owns the endpoint
+     *        and has an active device updater
+     *
+     * @param[in] eid - Remote MCTP Endpoint ID
+     * @param[in] command - PLDM command code
+     * @param[in] request - PLDM request message
+     * @param[in] reqMsgLen - PLDM request message length
+     * @return PLDM response message when owned and active, std::nullopt
+     *         otherwise
+     */
+    std::optional<Response> tryHandleRequest(mctp_eid_t eid, uint8_t command,
+                                             const pldm_msg* request,
+                                             size_t reqMsgLen);
+
+    /**
      * @brief Handle PLDM requests for the item-based update manager
      *
      * @param[in] eid - Remote MCTP Endpoint ID

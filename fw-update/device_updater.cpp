@@ -160,7 +160,12 @@ void DeviceUpdater::startFwUpdateFlow()
 
     rc = updateManager->handler.registerRequest(
         eid, instanceId, PLDM_FWUP, PLDM_REQUEST_UPDATE, std::move(request),
-        [this](mctp_eid_t eid, const pldm_msg* response, size_t respMsgLen) {
+        [this, weak = std::weak_ptr<bool>(lifetimeToken)](
+            mctp_eid_t eid, const pldm_msg* response, size_t respMsgLen) {
+            if (weak.expired())
+            {
+                return;
+            }
             this->requestUpdate(eid, response, respMsgLen);
         });
     if (rc)
@@ -298,7 +303,12 @@ void DeviceUpdater::sendPassCompTableRequest(size_t offset)
     rc = updateManager->handler.registerRequest(
         eid, instanceId, PLDM_FWUP, PLDM_PASS_COMPONENT_TABLE,
         std::move(request),
-        [this](mctp_eid_t eid, const pldm_msg* response, size_t respMsgLen) {
+        [this, weak = std::weak_ptr<bool>(lifetimeToken)](
+            mctp_eid_t eid, const pldm_msg* response, size_t respMsgLen) {
+            if (weak.expired())
+            {
+                return;
+            }
             if (!this->passCompTable(eid, response, respMsgLen))
             {
                 failAndCancelUpdate();
@@ -374,6 +384,11 @@ bool DeviceUpdater::passCompTable(mctp_eid_t eid, const pldm_msg* response,
 void DeviceUpdater::sendUpdateComponentRequest(size_t offset)
 {
     pldmRequest.reset();
+    if (cancelCompRetryTimer)
+    {
+        cancelCompRetryTimer->setEnabled(false);
+    }
+    cancelCompRetryCount = 0;
     auto instanceIdResult = updateManager->instanceIdDb.next(eid);
     if (!instanceIdResult)
     {
@@ -440,7 +455,12 @@ void DeviceUpdater::sendUpdateComponentRequest(size_t offset)
 
     rc = updateManager->handler.registerRequest(
         eid, instanceId, PLDM_FWUP, PLDM_UPDATE_COMPONENT, std::move(request),
-        [this](mctp_eid_t eid, const pldm_msg* response, size_t respMsgLen) {
+        [this, weak = std::weak_ptr<bool>(lifetimeToken)](
+            mctp_eid_t eid, const pldm_msg* response, size_t respMsgLen) {
+            if (weak.expired())
+            {
+                return;
+            }
             if (!this->updateComponent(eid, response, respMsgLen))
             {
                 failAndCancelUpdate();
@@ -555,17 +575,35 @@ bool DeviceUpdater::updateComponent(mctp_eid_t eid, const pldm_msg* response,
     events::generateTransferringToComponent(targetPath, pkgVersion);
     componentUpdateStatus[componentIndex] = ComponentUpdateStatus::Accepted;
     createRequestFwDataTimer();
+    if (reqFwDataTimer)
+    {
+        reqFwDataTimer->restartOnce(
+            initialRequestFwDataTimeout(timeBeforeReqFWData));
+    }
     return true;
 }
 
 void DeviceUpdater::createRequestFwDataTimer()
 {
-    reqFwDataTimer = std::make_unique<sdbusplus::Timer>([this]() -> void {
-        componentUpdateStatus[componentIndex] = ComponentUpdateStatus::Failed;
-        sendCancelUpdateComponentRequest();
-        events::generateTransferFailed(targetPath, pkgVersion);
-        updateManager->updateDeviceCompletion(eid, false);
-    });
+    if (!updateManager)
+    {
+        return;
+    }
+    reqFwDataTimer = std::make_unique<Timer>(
+        updateManager->event,
+        [this, weak = std::weak_ptr<bool>(lifetimeToken)](Timer&) {
+            if (weak.expired())
+            {
+                return;
+            }
+            onRequestFwDataTimeout();
+        });
+}
+
+void DeviceUpdater::onRequestFwDataTimeout()
+{
+    events::generateTransferFailed(targetPath, pkgVersion);
+    failAndCancelUpdate();
 }
 
 Response DeviceUpdater::handleRequest(uint8_t command, const pldm_msg* request,
@@ -574,12 +612,32 @@ Response DeviceUpdater::handleRequest(uint8_t command, const pldm_msg* request,
     switch (command)
     {
         case PLDM_REQUEST_FIRMWARE_DATA:
+            if (updateAbandoned)
+            {
+                return responder::CmdHandler::ccOnlyResponse(
+                    request, PLDM_FWUP_COMMAND_NOT_EXPECTED);
+            }
             return requestFwData(request, payloadLength);
         case PLDM_TRANSFER_COMPLETE:
+            if (updateAbandoned)
+            {
+                return responder::CmdHandler::ccOnlyResponse(
+                    request, PLDM_FWUP_COMMAND_NOT_EXPECTED);
+            }
             return transferComplete(request, payloadLength);
         case PLDM_VERIFY_COMPLETE:
+            if (updateAbandoned)
+            {
+                return responder::CmdHandler::ccOnlyResponse(
+                    request, PLDM_FWUP_COMMAND_NOT_EXPECTED);
+            }
             return verifyComplete(request, payloadLength);
         case PLDM_APPLY_COMPLETE:
+            if (updateAbandoned)
+            {
+                return responder::CmdHandler::ccOnlyResponse(
+                    request, PLDM_FWUP_COMMAND_NOT_EXPECTED);
+            }
             return applyComplete(request, payloadLength);
         default:
             return responder::CmdHandler::ccOnlyResponse(
@@ -715,8 +773,7 @@ Response DeviceUpdater::requestFwData(const pldm_msg* request,
 
     if (reqFwDataTimer)
     {
-        reqFwDataTimer->start(std::chrono::seconds(updateTimeoutSeconds),
-                              false);
+        reqFwDataTimer->restartOnce(std::chrono::seconds(updateTimeoutSeconds));
     }
     else
     {
@@ -737,7 +794,7 @@ Response DeviceUpdater::transferComplete(const pldm_msg* request,
 
     if (reqFwDataTimer)
     {
-        reqFwDataTimer->stop();
+        reqFwDataTimer->setEnabled(false);
         reqFwDataTimer.reset();
     }
 
@@ -780,7 +837,6 @@ Response DeviceUpdater::transferComplete(const pldm_msg* request,
             "EID", eid, "COMPONENT_VERSION", compVersion, "RESULT",
             transferResult);
         events::generateTransferFailed(targetPath, pkgVersion);
-        updateManager->updateDeviceCompletion(eid, false);
         componentUpdateStatus[componentIndex] = ComponentUpdateStatus::Failed;
         sendCancelUpdateComponentRequest();
     }
@@ -847,7 +903,6 @@ Response DeviceUpdater::verifyComplete(const pldm_msg* request,
             "EID", eid, "COMPONENT_VERSION", compVersion, "RESULT",
             verifyResult);
         events::generateVerificationFailed(targetPath, pkgVersion);
-        updateManager->updateDeviceCompletion(eid, false);
         componentUpdateStatus[componentIndex] = ComponentUpdateStatus::Failed;
         sendCancelUpdateComponentRequest();
     }
@@ -936,7 +991,6 @@ Response DeviceUpdater::applyComplete(const pldm_msg* request,
             "Failed to apply component endpoint ID '{EID}' and version '{COMPONENT_VERSION}', error - {ERROR}",
             "EID", eid, "COMPONENT_VERSION", compVersion, "ERROR", applyResult);
         events::generateActivateFailed(targetPath, pkgVersion);
-        updateManager->updateDeviceCompletion(eid, false);
         componentUpdateStatus[componentIndex] = ComponentUpdateStatus::Failed;
         sendCancelUpdateComponentRequest();
     }
@@ -982,7 +1036,12 @@ void DeviceUpdater::sendActivateFirmwareRequest()
 
     rc = updateManager->handler.registerRequest(
         eid, instanceId, PLDM_FWUP, PLDM_ACTIVATE_FIRMWARE, std::move(request),
-        [this](mctp_eid_t eid, const pldm_msg* response, size_t respMsgLen) {
+        [this, weak = std::weak_ptr<bool>(lifetimeToken)](
+            mctp_eid_t eid, const pldm_msg* response, size_t respMsgLen) {
+            if (weak.expired())
+            {
+                return;
+            }
             this->activateFirmware(eid, response, respMsgLen);
         });
     if (rc)
@@ -1050,6 +1109,7 @@ void DeviceUpdater::sendCancelUpdateComponentRequest()
     auto instanceIdResult = updateManager->instanceIdDb.next(eid);
     if (!instanceIdResult)
     {
+        failAndCancelUpdate();
         throw pldm::InstanceIdError(instanceIdResult.error());
     }
     auto instanceId = instanceIdResult.value();
@@ -1064,13 +1124,19 @@ void DeviceUpdater::sendCancelUpdateComponentRequest()
         error(
             "Failed to encode cancel update component request for endpoint ID '{EID}', component index '{COMPONENT_INDEX}', response code '{RC}'",
             "EID", eid, "COMPONENT_INDEX", componentIndex, "RC", rc);
+        failAndCancelUpdate();
         return;
     }
 
     rc = updateManager->handler.registerRequest(
         eid, instanceId, PLDM_FWUP, PLDM_CANCEL_UPDATE_COMPONENT,
         std::move(request),
-        [this](mctp_eid_t eid, const pldm_msg* response, size_t respMsgLen) {
+        [this, weak = std::weak_ptr<bool>(lifetimeToken)](
+            mctp_eid_t eid, const pldm_msg* response, size_t respMsgLen) {
+            if (weak.expired())
+            {
+                return;
+            }
             this->cancelUpdateComponent(eid, response, respMsgLen);
         });
     if (rc)
@@ -1078,6 +1144,7 @@ void DeviceUpdater::sendCancelUpdateComponentRequest()
         error(
             "Failed to send cancel update component request for endpoint ID '{EID}', component index '{COMPONENT_INDEX}', response code '{RC}'",
             "EID", eid, "COMPONENT_INDEX", componentIndex, "RC", rc);
+        failAndCancelUpdate();
     }
 }
 
@@ -1087,9 +1154,15 @@ void DeviceUpdater::cancelUpdateComponent(
     // Check if response is valid
     if (response == nullptr || !respMsgLen)
     {
+        cancelCompRetryCount = 0;
+        if (cancelCompRetryTimer)
+        {
+            cancelCompRetryTimer->setEnabled(false);
+        }
         error(
             "No response received for cancel update component for endpoint ID '{EID}'",
             "EID", eid);
+        failAndCancelUpdate();
         return;
     }
 
@@ -1098,19 +1171,74 @@ void DeviceUpdater::cancelUpdateComponent(
                                                   &completionCode);
     if (rc)
     {
+        cancelCompRetryCount = 0;
+        if (cancelCompRetryTimer)
+        {
+            cancelCompRetryTimer->setEnabled(false);
+        }
         error(
             "Failed to decode cancel update component response for endpoint ID '{EID}', component index '{COMPONENT_INDEX}', completion code '{CC}'",
             "EID", eid, "COMPONENT_INDEX", componentIndex, "CC",
             completionCode);
+        failAndCancelUpdate();
+        return;
+    }
+    if (completionCode == PLDM_FWUP_BUSY_IN_BACKGROUND)
+    {
+        if (cancelCompRetryCount < maxCancelCompRetries)
+        {
+            ++cancelCompRetryCount;
+            warning(
+                "Device at endpoint ID '{EID}' is busy cancelling component '{COMPONENT_INDEX}', retrying ({RETRY}/{MAX_RETRIES})",
+                "EID", eid, "COMPONENT_INDEX", componentIndex, "RETRY",
+                cancelCompRetryCount, "MAX_RETRIES", maxCancelCompRetries);
+            if (!cancelCompRetryTimer && updateManager)
+            {
+                cancelCompRetryTimer = std::make_unique<Timer>(
+                    updateManager->event,
+                    [this, weak = std::weak_ptr<bool>(lifetimeToken)](Timer&) {
+                        if (weak.expired())
+                        {
+                            return;
+                        }
+                        sendCancelUpdateComponentRequest();
+                    });
+            }
+            if (cancelCompRetryTimer)
+            {
+                cancelCompRetryTimer->restartOnce(cancelCompRetryInterval);
+            }
+            return;
+        }
+        error(
+            "Timed out waiting for busy cancel update component for endpoint ID '{EID}', component index '{COMPONENT_INDEX}'",
+            "EID", eid, "COMPONENT_INDEX", componentIndex);
+        cancelCompRetryCount = 0;
+        if (cancelCompRetryTimer)
+        {
+            cancelCompRetryTimer->setEnabled(false);
+        }
+        failAndCancelUpdate();
         return;
     }
     if (completionCode)
     {
+        cancelCompRetryCount = 0;
+        if (cancelCompRetryTimer)
+        {
+            cancelCompRetryTimer->setEnabled(false);
+        }
         error(
             "Failed to cancel update component for endpoint ID '{EID}', component index '{COMPONENT_INDEX}', completion code '{CC}'",
             "EID", eid, "COMPONENT_INDEX", componentIndex, "CC",
             completionCode);
+        failAndCancelUpdate();
         return;
+    }
+    cancelCompRetryCount = 0;
+    if (cancelCompRetryTimer)
+    {
+        cancelCompRetryTimer->setEnabled(false);
     }
 
     const auto& applicableComponents =
@@ -1150,6 +1278,20 @@ void DeviceUpdater::cancelUpdateComponent(
 
 void DeviceUpdater::failAndCancelUpdate()
 {
+    if (updateAbandoned)
+    {
+        return;
+    }
+    updateAbandoned = true;
+    if (reqFwDataTimer)
+    {
+        reqFwDataTimer->setEnabled(false);
+    }
+    if (cancelCompRetryTimer)
+    {
+        cancelCompRetryTimer->setEnabled(false);
+    }
+    cancelCompRetryCount = 0;
     // The update is abandoned after the firmware device has entered update
     // mode, so take the device out of update mode rather than leaving it until
     // its FD_T1 timeout. Record the current component as failed and send
@@ -1188,7 +1330,12 @@ void DeviceUpdater::sendCancelUpdateRequest()
 
     rc = updateManager->handler.registerRequest(
         eid, instanceId, PLDM_FWUP, PLDM_CANCEL_UPDATE, std::move(request),
-        [this](mctp_eid_t eid, const pldm_msg* response, size_t respMsgLen) {
+        [this, weak = std::weak_ptr<bool>(lifetimeToken)](
+            mctp_eid_t eid, const pldm_msg* response, size_t respMsgLen) {
+            if (weak.expired())
+            {
+                return;
+            }
             this->cancelUpdate(eid, response, respMsgLen);
         });
     if (rc)
