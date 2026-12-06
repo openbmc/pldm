@@ -607,3 +607,106 @@ TEST_F(DeviceUpdaterTest, RequestThatFailedIsHandledAgain)
               PLDM_SUCCESS);
     EXPECT_EQ(componentIndexOf(deviceUpdater), 1);
 }
+
+class ComponentFailureTest :
+    public DeviceUpdaterTest,
+    public testing::WithParamInterface<std::tuple<uint8_t, uint8_t>>
+{};
+
+TEST_P(ComponentFailureTest, CancelsTheComponentBeforeReportingTheFailure)
+{
+    const auto [command, result] = GetParam();
+    auto event = sdeventplus::Event::get_new();
+    TestInstanceIdDb instanceIdDb;
+    requester::Handler<requester::Request> reqHandler(
+        nullptr, event, instanceIdDb, false, std::chrono::seconds(1), 2,
+        std::chrono::milliseconds(100));
+    testing::StrictMock<TestUpdateManager> updateManager(event, reqHandler,
+                                                         instanceIdDb);
+    DeviceUpdater deviceUpdater(0, package, fwDeviceIDRecord, compImageInfos,
+                                compInfo, 512, &updateManager);
+
+    // The failure is not reported while the device's request is answered
+    std::vector<uint8_t> payload{result};
+    if (command == PLDM_APPLY_COMPLETE)
+    {
+        payload.insert(payload.end(), {0x00, 0x00});
+    }
+    EXPECT_EQ(sendRequest(deviceUpdater, command, 1, payload), PLDM_SUCCESS);
+
+    // CancelUpdateComponent, then CancelUpdate, cannot be sent without a
+    // transport: the update is abandoned and reported failed once
+    testing::Mock::VerifyAndClearExpectations(&updateManager);
+    EXPECT_CALL(updateManager, updateDeviceCompletion(0, false)).Times(1);
+    while (sd_event_run(event.get(), 0) > 0)
+    {}
+}
+
+INSTANTIATE_TEST_SUITE_P(
+    DeviceUpdaterTest, ComponentFailureTest,
+    testing::Values(
+        std::make_tuple(PLDM_TRANSFER_COMPLETE,
+                        PLDM_FWUP_TRANSFER_ERROR_IMAGE_CORRUPT),
+        std::make_tuple(PLDM_VERIFY_COMPLETE,
+                        PLDM_FWUP_VERIFY_ERROR_VERIFICATION_FAILURE),
+        std::make_tuple(PLDM_APPLY_COMPLETE,
+                        PLDM_FWUP_APPLY_FAILURE_MEMORY_ISSUE)));
+
+TEST_F(DeviceUpdaterTest, CancelledComponentMovesOnToTheNextComponent)
+{
+    compImageInfos.push_back(compImageInfos.front());
+    std::get<pkg::ApplicableComponents>(fwDeviceIDRecord) = {0, 1};
+    auto event = sdeventplus::Event::get_new();
+    TestInstanceIdDb instanceIdDb;
+    requester::Handler<requester::Request> reqHandler(
+        nullptr, event, instanceIdDb, false, std::chrono::seconds(1), 2,
+        std::chrono::milliseconds(100));
+    testing::StrictMock<TestUpdateManager> updateManager(event, reqHandler,
+                                                         instanceIdDb);
+    DeviceUpdater deviceUpdater(0, package, fwDeviceIDRecord, compImageInfos,
+                                compInfo, 512, &updateManager);
+
+    EXPECT_EQ(sendRequest(deviceUpdater, PLDM_TRANSFER_COMPLETE, 1,
+                          {PLDM_FWUP_TRANSFER_ERROR_IMAGE_CORRUPT}),
+              PLDM_SUCCESS);
+
+    // The device accepts CancelUpdateComponent: the update goes on with the
+    // next component and is not reported as failed
+    constexpr std::array<uint8_t, sizeof(pldm_msg_hdr) + 1> cancelResp{
+        0x01, 0x05, PLDM_CANCEL_UPDATE_COMPONENT, PLDM_SUCCESS};
+    outstandingCancelComponentResponse(
+        deviceUpdater)(0, reinterpret_cast<const pldm_msg*>(cancelResp.data()),
+                       cancelResp.size() - sizeof(pldm_msg_hdr));
+    EXPECT_EQ(componentIndexOf(deviceUpdater), 1);
+}
+
+TEST_F(DeviceUpdaterTest, RefusedCancelUpdateComponentAbandonsTheUpdate)
+{
+    compImageInfos.push_back(compImageInfos.front());
+    std::get<pkg::ApplicableComponents>(fwDeviceIDRecord) = {0, 1};
+    auto event = sdeventplus::Event::get_new();
+    TestInstanceIdDb instanceIdDb;
+    requester::Handler<requester::Request> reqHandler(
+        nullptr, event, instanceIdDb, false, std::chrono::seconds(1), 2,
+        std::chrono::milliseconds(100));
+    testing::StrictMock<TestUpdateManager> updateManager(event, reqHandler,
+                                                         instanceIdDb);
+    DeviceUpdater deviceUpdater(0, package, fwDeviceIDRecord, compImageInfos,
+                                compInfo, 512, &updateManager);
+
+    EXPECT_EQ(sendRequest(deviceUpdater, PLDM_TRANSFER_COMPLETE, 1,
+                          {PLDM_FWUP_TRANSFER_ERROR_IMAGE_CORRUPT}),
+              PLDM_SUCCESS);
+
+    // The device refuses CancelUpdateComponent: the update is abandoned with
+    // CancelUpdate instead of waiting forever
+    constexpr std::array<uint8_t, sizeof(pldm_msg_hdr) + 1> cancelResp{
+        0x01, 0x05, PLDM_CANCEL_UPDATE_COMPONENT,
+        PLDM_FWUP_COMMAND_NOT_EXPECTED};
+    outstandingCancelComponentResponse(
+        deviceUpdater)(0, reinterpret_cast<const pldm_msg*>(cancelResp.data()),
+                       cancelResp.size() - sizeof(pldm_msg_hdr));
+    EXPECT_CALL(updateManager, updateDeviceCompletion(0, false)).Times(1);
+    while (sd_event_run(event.get(), 0) > 0)
+    {}
+}

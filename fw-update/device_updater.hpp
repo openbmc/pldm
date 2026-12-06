@@ -357,6 +357,12 @@ class DeviceUpdater
     void failAndCancelUpdate();
 
     /**
+     * @brief Cancel the current component after it failed or its firmware
+     *        device stopped responding, with CancelUpdateComponent
+     */
+    void cancelComponentUpdate();
+
+    /**
      * @brief Create a timer to handle RequestFirmwareData timeout (UA_T2)
      */
     void createRequestFwDataTimer();
