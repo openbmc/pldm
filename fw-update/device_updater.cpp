@@ -548,10 +548,11 @@ bool DeviceUpdater::updateComponent(mctp_eid_t eid, const pldm_msg* response,
 void DeviceUpdater::createRequestFwDataTimer()
 {
     reqFwDataTimer = std::make_unique<sdbusplus::Timer>([this]() -> void {
-        componentUpdateStatus[componentIndex] = ComponentUpdateStatus::Failed;
-        sendCancelUpdateComponentRequest();
+        error(
+            "No firmware data request from endpoint ID '{EID}' at component index '{COMPONENT_INDEX}' in time",
+            "EID", eid, "COMPONENT_INDEX", componentIndex);
         events::generateTransferFailed(targetPath, pkgVersion);
-        updateManager->updateDeviceCompletion(eid, false);
+        cancelComponentUpdate();
     });
 }
 
@@ -811,9 +812,7 @@ Response DeviceUpdater::transferComplete(const pldm_msg* request,
             "EID", eid, "COMPONENT_VERSION", compVersion, "RESULT",
             transferResult);
         events::generateTransferFailed(targetPath, pkgVersion);
-        updateManager->updateDeviceCompletion(eid, false);
-        componentUpdateStatus[componentIndex] = ComponentUpdateStatus::Failed;
-        sendCancelUpdateComponentRequest();
+        cancelComponentUpdate();
     }
 
     rc = encode_transfer_complete_resp(request->hdr.instance_id, completionCode,
@@ -881,9 +880,7 @@ Response DeviceUpdater::verifyComplete(const pldm_msg* request,
             "EID", eid, "COMPONENT_VERSION", compVersion, "RESULT",
             verifyResult);
         events::generateVerificationFailed(targetPath, pkgVersion);
-        updateManager->updateDeviceCompletion(eid, false);
-        componentUpdateStatus[componentIndex] = ComponentUpdateStatus::Failed;
-        sendCancelUpdateComponentRequest();
+        cancelComponentUpdate();
     }
 
     rc = encode_verify_complete_resp(request->hdr.instance_id, completionCode,
@@ -982,10 +979,8 @@ Response DeviceUpdater::applyComplete(const pldm_msg* request,
         if (updateManager != nullptr)
         {
             events::generateActivateFailed(targetPath, pkgVersion);
-            updateManager->updateDeviceCompletion(eid, false);
+            cancelComponentUpdate();
         }
-        componentUpdateStatus[componentIndex] = ComponentUpdateStatus::Failed;
-        sendCancelUpdateComponentRequest();
     }
 
     rc = encode_apply_complete_resp(request->hdr.instance_id, completionCode,
@@ -1091,7 +1086,15 @@ void DeviceUpdater::activateFirmware(mctp_eid_t eid, const pldm_msg* response,
     }
 
     updateManager->updateActivationProgress();
-    updateManager->updateDeviceCompletion(eid, true);
+    if (componentFailed)
+    {
+        // The components that were updated are activated, but a component of
+        // this device failed and was canceled: the update did not succeed
+        error(
+            "Firmware update of endpoint ID '{EID}' activated, but a component failed and was canceled",
+            "EID", eid);
+    }
+    updateManager->updateDeviceCompletion(eid, !componentFailed);
 }
 
 void DeviceUpdater::sendCancelUpdateComponentRequest()
@@ -1114,6 +1117,7 @@ void DeviceUpdater::sendCancelUpdateComponentRequest()
         error(
             "Failed to encode cancel update component request for endpoint ID '{EID}', component index '{COMPONENT_INDEX}', response code '{RC}'",
             "EID", eid, "COMPONENT_INDEX", componentIndex, "RC", rc);
+        failAndCancelUpdate();
         return;
     }
 
@@ -1125,6 +1129,7 @@ void DeviceUpdater::sendCancelUpdateComponentRequest()
         error(
             "Failed to send cancel update component request for endpoint ID '{EID}', component index '{COMPONENT_INDEX}', response code '{RC}'",
             "EID", eid, "COMPONENT_INDEX", componentIndex, "RC", rc);
+        failAndCancelUpdate();
     }
 }
 
@@ -1137,6 +1142,7 @@ void DeviceUpdater::cancelUpdateComponent(
         error(
             "No response received for cancel update component for endpoint ID '{EID}'",
             "EID", eid);
+        failAndCancelUpdate();
         return;
     }
 
@@ -1149,6 +1155,7 @@ void DeviceUpdater::cancelUpdateComponent(
             "Failed to decode cancel update component response for endpoint ID '{EID}', component index '{COMPONENT_INDEX}', completion code '{CC}'",
             "EID", eid, "COMPONENT_INDEX", componentIndex, "CC",
             completionCode);
+        failAndCancelUpdate();
         return;
     }
     if (completionCode)
@@ -1157,6 +1164,7 @@ void DeviceUpdater::cancelUpdateComponent(
             "Failed to cancel update component for endpoint ID '{EID}', component index '{COMPONENT_INDEX}', completion code '{CC}'",
             "EID", eid, "COMPONENT_INDEX", componentIndex, "CC",
             completionCode);
+        failAndCancelUpdate();
         return;
     }
 
@@ -1195,6 +1203,27 @@ void DeviceUpdater::cancelUpdateComponent(
     }
 }
 
+void DeviceUpdater::cancelComponentUpdate()
+{
+    // DSP0267 12.13: cancel the current component with CancelUpdateComponent;
+    // its response moves on to the next component, activates the components
+    // that were updated, or abandons the update. The update is not reported
+    // as failed here: that would release this updater and drop the response.
+    // The request is sent after the response to the device's own request.
+    // The failure is remembered: if other components are activated, the
+    // update is still reported as failed.
+    componentUpdateStatus[componentIndex] = ComponentUpdateStatus::Failed;
+    componentFailed = true;
+    if (reqFwDataTimer)
+    {
+        // Stopped, not freed: this can run from the timer's own callback
+        reqFwDataTimer->stop();
+    }
+    pldmRequest = std::make_unique<sdeventplus::source::Defer>(
+        updateManager->event,
+        std::bind(&DeviceUpdater::sendCancelUpdateComponentRequest, this));
+}
+
 void DeviceUpdater::failAndCancelUpdate()
 {
     // The update is abandoned after the firmware device has entered update
@@ -1203,6 +1232,11 @@ void DeviceUpdater::failAndCancelUpdate()
     // CancelUpdate; the device completion is reported when the CancelUpdate
     // response is received.
     componentUpdateStatus[componentIndex] = ComponentUpdateStatus::Failed;
+    if (reqFwDataTimer)
+    {
+        // Stopped, not freed: this can run from the timer's own callback
+        reqFwDataTimer->stop();
+    }
     pldmRequest = std::make_unique<sdeventplus::source::Defer>(
         updateManager->event,
         std::bind(&DeviceUpdater::sendCancelUpdateRequest, this));
