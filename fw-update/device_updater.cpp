@@ -581,6 +581,27 @@ void DeviceUpdater::reqFwDataTimedOut()
     cancelComponentUpdate();
 }
 
+void DeviceUpdater::startCompletionTimer(uint8_t command)
+{
+    completionTimer = std::make_unique<sdbusplus::Timer>([this,
+                                                          command]() -> void {
+        error(
+            "No command {COMMAND} from endpoint ID '{EID}' at component index '{COMPONENT_INDEX}' in time",
+            "COMMAND", command, "EID", eid, "COMPONENT_INDEX", componentIndex);
+        if (command == PLDM_VERIFY_COMPLETE)
+        {
+            events::generateVerificationFailed(targetPath, pkgVersion);
+        }
+        else
+        {
+            events::generateActivateFailed(targetPath, pkgVersion);
+        }
+        cancelComponentUpdate();
+    });
+    completionTimer->start(std::chrono::seconds(completionTimeoutSeconds),
+                           false);
+}
+
 Response DeviceUpdater::handleRequest(uint8_t command, const pldm_msg* request,
                                       size_t payloadLength)
 {
@@ -829,6 +850,7 @@ Response DeviceUpdater::transferComplete(const pldm_msg* request,
             "Component endpoint ID '{EID}' and version '{COMPONENT_VERSION}' transfer complete.",
             "EID", eid, "COMPONENT_VERSION", compVersion);
         events::generateVerifyingAtComponent(targetPath, pkgVersion);
+        startCompletionTimer(PLDM_VERIFY_COMPLETE);
     }
     else
     {
@@ -883,6 +905,10 @@ Response DeviceUpdater::verifyComplete(const pldm_msg* request,
         std::get<pkg::ApplicableComponents>(fwDeviceIDRecord);
     const auto& comp = compImageInfos[applicableComponents[componentIndex]];
     const auto& compVersion = std::get<7>(comp);
+
+    // The request arrived: stopped only once it decoded, so a malformed one
+    // leaves the wait timed
+    completionTimer.reset();
     if (componentIndex < progress.size())
     {
         progress[componentIndex].updateState(UpdateProgress::state::Verify);
@@ -897,6 +923,7 @@ Response DeviceUpdater::verifyComplete(const pldm_msg* request,
             "Component endpoint ID '{EID}' and version '{COMPONENT_VERSION}' verification complete.",
             "EID", eid, "COMPONENT_VERSION", compVersion);
         events::generateInstallingOnComponent(targetPath, pkgVersion);
+        startCompletionTimer(PLDM_APPLY_COMPLETE);
     }
     else
     {
@@ -953,6 +980,10 @@ Response DeviceUpdater::applyComplete(const pldm_msg* request,
         std::get<pkg::ApplicableComponents>(fwDeviceIDRecord);
     const auto& comp = compImageInfos[applicableComponents[componentIndex]];
     const auto& compVersion = std::get<7>(comp);
+
+    // The request arrived: stopped only once it decoded, so a malformed one
+    // leaves the wait timed
+    completionTimer.reset();
 
     if (applyResult == PLDM_FWUP_APPLY_SUCCESS ||
         applyResult == PLDM_FWUP_APPLY_SUCCESS_WITH_ACTIVATION_METHOD)
@@ -1246,6 +1277,11 @@ void DeviceUpdater::cancelComponentUpdate()
         // Stopped, not freed: this can run from the timer's own callback
         reqFwDataTimer->stop();
     }
+    if (completionTimer)
+    {
+        // Stopped, not freed: this can run from the timer's own callback
+        completionTimer->stop();
+    }
     pldmRequest = std::make_unique<sdeventplus::source::Defer>(
         updateManager->event,
         std::bind(&DeviceUpdater::sendCancelUpdateComponentRequest, this));
@@ -1263,6 +1299,11 @@ void DeviceUpdater::failAndCancelUpdate()
     {
         // Stopped, not freed: this can run from the timer's own callback
         reqFwDataTimer->stop();
+    }
+    if (completionTimer)
+    {
+        // Stopped, not freed: this can run from the timer's own callback
+        completionTimer->stop();
     }
     pldmRequest = std::make_unique<sdeventplus::source::Defer>(
         updateManager->event,

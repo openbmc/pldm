@@ -380,6 +380,14 @@ class DeviceUpdater
     void reqFwDataTimedOut();
 
     /**
+     * @brief Start the Complete Commands Timeout (UA_T6) for the
+     *        VerifyComplete or ApplyComplete the firmware device sends next
+     *
+     *  @param[in] command - The request the firmware device sends next
+     */
+    void startCompletionTimer(uint8_t command);
+
+    /**
      * @brief Whether a request of the firmware device is a retry of the
      *        TransferComplete, VerifyComplete or ApplyComplete request that
      *        was handled last
@@ -517,6 +525,18 @@ class DeviceUpdater
      *        the UpdateComponent response before the first one
      */
     std::chrono::seconds reqFwDataTimeout{updateTimeoutSeconds};
+
+    /**
+     * @brief Complete Commands Timeout (UA_T6, DSP0267 Table 2): time the
+     *        firmware device has to send VerifyComplete after
+     *        TransferComplete, and ApplyComplete after VerifyComplete. The
+     *        update agent does not poll GetStatus, so UA_T6 is used as the
+     *        upper bound of these waits.
+     */
+    static constexpr int completionTimeoutSeconds = 600;
+
+    /** @brief Timer for the wait for VerifyComplete or ApplyComplete */
+    std::unique_ptr<sdbusplus::Timer> completionTimer;
     /**
      * @brief a list of UpdateProgress objects, one for each firmware component
      *         applicable to this device
