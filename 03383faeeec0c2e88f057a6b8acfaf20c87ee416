@@ -18,6 +18,24 @@
       "serverId": "adbd0a64-1f21-4d83-b585-671fe73cb6e4"
     },
     {
+      "unresolved": false,
+      "key": {
+        "uuid": "9da892ee_7f7cabc4",
+        "filename": "fw-update/device_updater.cpp",
+        "patchSetId": 2
+      },
+      "lineNbr": 547,
+      "author": {
+        "id": 1002701
+      },
+      "writtenOn": "2026-12-07T00:21:47Z",
+      "side": 1,
+      "message": "Agreed. In patch set 3 this change comes after 98113 in the series, so the timeout no longer completes the update: the component is marked failed and CancelUpdateComponent is sent, and the outcome is taken from its response (next component, activation, or CancelUpdate when none was updated). The updater stays until that response is handled. NoFirstRequestFwDataCancelsTheComponent covers it.",
+      "parentUuid": "435d3c84_64542b64",
+      "revId": "03383faeeec0c2e88f057a6b8acfaf20c87ee416",
+      "serverId": "adbd0a64-1f21-4d83-b585-671fe73cb6e4"
+    },
+    {
       "unresolved": true,
       "key": {
         "uuid": "e3c6bca6_7812a138",
@@ -31,6 +49,24 @@
       "writtenOn": "2026-12-06T16:50:01Z",
       "side": 1,
       "message": "Could we also test a nonzero EstimatedTimeBeforeSendingRequestFirmwareData and verify the resulting deadline? The current test checks that the timer is running, but would still pass if the estimated preparation time were ignored. A focused expiry/cancellation test would also help verify the intended recovery.",
+      "revId": "03383faeeec0c2e88f057a6b8acfaf20c87ee416",
+      "serverId": "adbd0a64-1f21-4d83-b585-671fe73cb6e4"
+    },
+    {
+      "unresolved": false,
+      "key": {
+        "uuid": "44410e03_c280d15b",
+        "filename": "fw-update/test/device_updater_test.cpp",
+        "patchSetId": 2
+      },
+      "lineNbr": 643,
+      "author": {
+        "id": 1002701
+      },
+      "writtenOn": "2026-12-07T00:21:47Z",
+      "side": 1,
+      "message": "Done in patch set 3. The timeout handler is now reqFwDataTimedOut() and the armed wait is kept in reqFwDataTimeout (also printed when it expires).\n- FirstRequestFwDataWaitIncludesTheEstimatedTime: an estimate of 30 s gives 90 s, then 60 s after the first RequestFirmwareData.\n- FirstRequestFwDataWaitWithoutEstimatedTime: 60 s.\n- NoFirstRequestFwDataCancelsTheComponent: expiry, the device accepts the cancel, the update goes on with the next component and is not reported.\n- NoFirstRequestFwDataEndsTheUpdateOnce: expiry with no transport, reported failed once.\nChecked by mutation: ignoring the estimate fails the first test, not starting the timer at UpdateComponent fails both wait tests, and reporting the update before the cancel fails both expiry tests.",
+      "parentUuid": "e3c6bca6_7812a138",
       "revId": "03383faeeec0c2e88f057a6b8acfaf20c87ee416",
       "serverId": "adbd0a64-1f21-4d83-b585-671fe73cb6e4"
     }
