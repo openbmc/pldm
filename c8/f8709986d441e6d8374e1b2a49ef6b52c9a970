@@ -1,0 +1,7 @@
+Code-Review+2: Patrick Williams <patrick@stwcx.xyz>
+Verified+1: OpenBMC CI <openbmcbump-ci@yahoo.com>
+Submitted-by: Patrick Williams <patrick@stwcx.xyz>
+Submitted-at: Mon, 07 Dec 2026 20:28:28 +0000
+Reviewed-on: https://gerrit.openbmc.org/c/openbmc/pldm/+/98156
+Project: openbmc/pldm
+Branch: refs/heads/master
