@@ -6,22 +6,25 @@
 #include <phosphor-logging/lg2.hpp>
 #include <xyz/openbmc_project/Inventory/Decorator/Slot/client.hpp>
 
-#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <iostream>
+#include <span>
 #include <sstream>
+#include <string>
 
 namespace pldm
 {
 namespace oem_meta
 {
 
-template <std::size_t N>
-static constexpr const char* lookupEventLabel(
-    const std::array<const char*, N>& labels, std::size_t index)
+using namespace std::string_literals;
+
+static constexpr const char* lookupLabelOr(std::span<const char* const> labels,
+                                           std::size_t index,
+                                           const char* fallback = "Unknown")
 {
-    return index < labels.size() ? labels[index] : "Unknown";
+    return index < labels.size() ? labels[index] : fallback;
 }
 
 int OemEventManager::processOemMetaEvent(
@@ -192,7 +195,8 @@ void OemEventManager::handleSystemEvent(const uint8_t* eventData,
 
             uint8_t errorType = (eventData[11] >> 2) & 0x03;
 
-            errorLog += ", Error Type: " + std::string(cxlError[errorType]) +
+            errorLog += ", Error Type: "s +
+                        lookupLabelOr(cxlError, errorType, "Reserved") +
                         ", Bus " + to_hex_string(eventData[12]) + "/Dev " +
                         to_hex_string(eventData[13] >> 3) + "/Fun " +
                         to_hex_string(eventData[13] & 0x7);
@@ -223,7 +227,8 @@ void OemEventManager::handleSystemEvent(const uint8_t* eventData,
 
             uint8_t errorType = (eventData[11] >> 2) & 0x03;
 
-            errorLog += ", Error Type: " + std::string(cxlError[errorType]) +
+            errorLog += ", Error Type: "s +
+                        lookupLabelOr(cxlError, errorType, "Reserved") +
                         ", Bus " + to_hex_string(eventData[12]) + "/Dev " +
                         to_hex_string(eventData[13] >> 3) + "/Fun " +
                         to_hex_string(eventData[13] & 0x7);
@@ -294,10 +299,6 @@ void OemEventManager::handleUnifiedBIOSEvent(const uint8_t* eventData,
         case UnifiedError::UNIFIED_UPI_ERR:
         {
             UpiError eventType = static_cast<UpiError>(eventData[10] & 0xF);
-            uint8_t estrIdx =
-                (static_cast<uint8_t>(eventType) < upiError.size())
-                    ? static_cast<uint8_t>(eventType)
-                    : (upiError.size() - 1);
 
             switch (eventType)
             {
@@ -309,7 +310,9 @@ void OemEventManager::handleUnifiedBIOSEvent(const uint8_t* eventData,
                         std::to_string(dimmInfo.sled) + "/Socket " +
                         std::to_string(dimmInfo.socket) + ", Port " +
                         std::to_string(eventData[4] & 0xF) +
-                        ", UPI Failure Event: " + upiError[estrIdx] +
+                        ", UPI Failure Event: " +
+                        lookupLabelOr(upiError, static_cast<uint8_t>(eventType),
+                                      "Reserved") +
                         ", Major Code: 0x" + to_hex_string(eventData[8]) +
                         ", Minor Code: 0x" + to_hex_string(eventData[9]);
                     break;
@@ -322,7 +325,9 @@ void OemEventManager::handleUnifiedBIOSEvent(const uint8_t* eventData,
                         std::to_string(dimmInfo.sled) + "/Socket " +
                         std::to_string(dimmInfo.socket) + ", Port " +
                         std::to_string(eventData[4] & 0xF) +
-                        ", UPI Failure Event: " + upiError[estrIdx];
+                        ", UPI Failure Event: " +
+                        lookupLabelOr(upiError, static_cast<uint8_t>(eventType),
+                                      "Reserved");
                     break;
                 }
             }
@@ -360,11 +365,11 @@ void OemEventManager::handleUnifiedBIOSEvent(const uint8_t* eventData,
             errorLog +=
                 "GeneralInfo: MCAErr(0x" + to_hex_string(generalInfo) +
                 "), MCA Severity: " +
-                lookupEventLabel(errorSeverityDetail, mcaSeverity) +
+                lookupLabelOr(errorSeverityDetail, mcaSeverity) +
                 ", CPU Number: " + std::to_string(cpuNumber) +
                 ", Core Number: " + std::to_string(coreNumber) +
                 ", Machine Check Bank: " +
-                lookupEventLabel(machineCheckBank, machineCheckBankNumber) +
+                lookupLabelOr(machineCheckBank, machineCheckBankNumber) +
                 ", Error Info: 0x" + to_hex_string(errorInfo, 6) +
                 ", Error Code: 0x" + to_hex_string(errorCode) +
                 ", Error Status: 0x" + to_hex_string(errorStatus);
@@ -381,11 +386,11 @@ void OemEventManager::handleUnifiedBIOSEvent(const uint8_t* eventData,
             errorLog +=
                 "GeneralInfo: MCAErrExt(0x" + to_hex_string(generalInfo) +
                 "), MCA Severity: " +
-                lookupEventLabel(errorSeverityDetail, mcaSeverity) +
+                lookupLabelOr(errorSeverityDetail, mcaSeverity) +
                 ", CPU Number: " + std::to_string(cpuNumber) +
                 ", Core Number: " + std::to_string(coreNumber) +
                 ", Machine Check Bank: " +
-                lookupEventLabel(machineCheckBank, machineCheckBankNumber) +
+                lookupLabelOr(machineCheckBank, machineCheckBankNumber) +
                 ", Error Code: 0x" + to_hex_string(errorCode, 4);
             break;
         }
@@ -414,18 +419,16 @@ void OemEventManager::handleUnifiedBIOSEvent(const uint8_t* eventData,
         case UnifiedError::UNIFIED_PCIE_EVENT:
         {
             PcieEvent eventType = static_cast<PcieEvent>(eventData[6] & 0xF);
-            uint8_t estrIdx =
-                (static_cast<uint8_t>(eventType) < pcieEvent.size())
-                    ? static_cast<uint8_t>(eventType)
-                    : (pcieEvent.size() - 1);
             switch (eventType)
             {
                 case PcieEvent::PCIE_DPC:
                 {
                     errorLog +=
                         "GeneralInfo: PCIeEvent(0x" +
-                        to_hex_string(generalInfo) +
-                        "), PCIe Failure Event: " + pcieEvent[estrIdx] +
+                        to_hex_string(generalInfo) + "), PCIe Failure Event: " +
+                        lookupLabelOr(pcieEvent,
+                                      static_cast<uint8_t>(eventType),
+                                      "Reserved") +
                         ", Status: 0x" +
                         to_hex_string((eventData[9] << 8) | eventData[8], 4) +
                         ", Source ID: 0x" +
@@ -434,9 +437,12 @@ void OemEventManager::handleUnifiedBIOSEvent(const uint8_t* eventData,
                 }
                 default:
                 {
-                    errorLog += "GeneralInfo: PCIeEvent(0x" +
-                                to_hex_string(generalInfo) +
-                                "), PCIe Failure Event: " + pcieEvent[estrIdx];
+                    errorLog +=
+                        "GeneralInfo: PCIeEvent(0x" +
+                        to_hex_string(generalInfo) + "), PCIe Failure Event: " +
+                        lookupLabelOr(pcieEvent,
+                                      static_cast<uint8_t>(eventType),
+                                      "Reserved");
                     break;
                 }
             }
@@ -455,31 +461,38 @@ void OemEventManager::handleUnifiedBIOSEvent(const uint8_t* eventData,
             {
                 case MemoryEvent::MEM_PPR:
                 {
-                    errorLog += "GeneralInfo: MemEvent(0x" +
-                                to_hex_string(generalInfo) + "), " +
-                                dimmLocation + ", DIMM Failure Event: " +
-                                memoryPprRepairTime[eventData[11] >> 2 & 0x03] +
-                                ", " + memoryPprEvent[eventData[11] & 0x03];
+                    errorLog +=
+                        "GeneralInfo: MemEvent(0x" +
+                        to_hex_string(generalInfo) + "), " + dimmLocation +
+                        ", DIMM Failure Event: " +
+                        lookupLabelOr(memoryPprRepairTime,
+                                      eventData[11] >> 2 & 0x03, "Reserved") +
+                        ", " +
+                        lookupLabelOr(memoryPprEvent, eventData[11] & 0x03,
+                                      "Reserved");
                     break;
                 }
                 case MemoryEvent::MEM_ADDDC:
                 {
-                    uint8_t estrIdx = eventData[12] & 0x03;
-                    if (estrIdx >= memoryAdddcEvent.size())
-                        estrIdx = memoryAdddcEvent.size() - 1;
-                    errorLog += "GeneralInfo: MemEvent(0x" +
-                                to_hex_string(generalInfo) + "), " +
-                                dimmLocation + ", DIMM Failure Event: " +
-                                memoryEvent[static_cast<uint8_t>(eventType)] +
-                                " " + memoryAdddcEvent[estrIdx];
+                    errorLog +=
+                        "GeneralInfo: MemEvent(0x" +
+                        to_hex_string(generalInfo) + "), " + dimmLocation +
+                        ", DIMM Failure Event: " +
+                        lookupLabelOr(memoryEvent,
+                                      static_cast<uint8_t>(eventType),
+                                      "Reserved") +
+                        " " +
+                        lookupLabelOr(memoryAdddcEvent, eventData[12] & 0x03);
                     break;
                 }
                 case MemoryEvent::MEM_NO_DIMM:
                 {
-                    errorLog += "GeneralInfo: MemEvent(0x" +
-                                to_hex_string(generalInfo) +
-                                "), DIMM Failure Event: " +
-                                memoryEvent[static_cast<uint8_t>(eventType)];
+                    errorLog +=
+                        "GeneralInfo: MemEvent(0x" +
+                        to_hex_string(generalInfo) + "), DIMM Failure Event: " +
+                        lookupLabelOr(memoryEvent,
+                                      static_cast<uint8_t>(eventType),
+                                      "Reserved");
                     break;
                 }
                 case MemoryEvent::MEM_CXL_POST_PPR:
@@ -491,22 +504,24 @@ void OemEventManager::handleUnifiedBIOSEvent(const uint8_t* eventData,
                         to_hex_string(eventData[13] >> 3) + "/Fun " +
                         to_hex_string(eventData[13] & 0x7) +
                         ", DIMM Failure Event: " +
-                        memoryEvent[static_cast<uint8_t>(eventType)] + ", " +
-                        memoryCXLPostPprEvent[eventData[11] >> 7 & 0x1] + ", " +
-                        getDimmDeviceName(eventData, 12) +
-                        memoryCxlEvent[eventData[11] & 0x3];
+                        lookupLabelOr(memoryEvent,
+                                      static_cast<uint8_t>(eventType),
+                                      "Reserved") +
+                        ", " +
+                        lookupLabelOr(memoryCXLPostPprEvent,
+                                      eventData[11] >> 7 & 0x1) +
+                        ", " + getDimmDeviceName(eventData, 12) +
+                        lookupLabelOr(memoryCxlEvent, eventData[11] & 0x3);
                     break;
                 }
                 default:
                 {
-                    uint8_t estrIdx =
-                        (static_cast<uint8_t>(eventType) < memoryEvent.size())
-                            ? static_cast<uint8_t>(eventType)
-                            : (memoryEvent.size() - 1);
                     errorLog += "GeneralInfo: MemEvent(0x" +
                                 to_hex_string(generalInfo) + "), " +
-                                dimmLocation +
-                                ", DIMM Failure Event: " + memoryEvent[estrIdx];
+                                dimmLocation + ", DIMM Failure Event: " +
+                                lookupLabelOr(memoryEvent,
+                                              static_cast<uint8_t>(eventType),
+                                              "Reserved");
                     break;
                 }
             }
@@ -515,15 +530,12 @@ void OemEventManager::handleUnifiedBIOSEvent(const uint8_t* eventData,
         case UnifiedError::UNIFIED_UPI_EVENT:
         {
             uint8_t eventType = eventData[10] & 0x0F;
-            uint8_t estrIdx = (eventType < upiEvent.size())
-                                  ? eventType
-                                  : (upiEvent.size() - 1);
             errorLog +=
                 "GeneralInfo: UPIEvent(0x" + to_hex_string(generalInfo) +
                 "), UPI Port Location: Sled " + std::to_string(dimmInfo.sled) +
                 "/Socket " + std::to_string(dimmInfo.socket) + ", Port " +
-                std::to_string(eventData[7] & 0xF) +
-                ", UPI Failure Event: " + upiEvent[estrIdx];
+                std::to_string(eventData[7] & 0xF) + ", UPI Failure Event: " +
+                lookupLabelOr(upiEvent, eventType, "Reserved");
             break;
         }
         case UnifiedError::UNIFIED_BOOT_GUARD:
@@ -541,12 +553,11 @@ void OemEventManager::handleUnifiedBIOSEvent(const uint8_t* eventData,
             uint8_t eventType = eventData[6] & 0x0F;
             errorLog +=
                 "GeneralInfo: PPR Events(0x" + to_hex_string(generalInfo) +
-                "), " + lookupEventLabel(pprEvent, eventType) +
-                ". DIMM Info: (" + to_hex_string(eventData[7]) +
-                to_hex_string(eventData[8]) + to_hex_string(eventData[9]) +
-                to_hex_string(eventData[10]) + to_hex_string(eventData[11]) +
-                to_hex_string(eventData[12]) + to_hex_string(eventData[13]) +
-                ")";
+                "), " + lookupLabelOr(pprEvent, eventType) + ". DIMM Info: (" +
+                to_hex_string(eventData[7]) + to_hex_string(eventData[8]) +
+                to_hex_string(eventData[9]) + to_hex_string(eventData[10]) +
+                to_hex_string(eventData[11]) + to_hex_string(eventData[12]) +
+                to_hex_string(eventData[13]) + ")";
             break;
         }
         case UnifiedError::UNIFIED_CXL_MEM_ERR:
@@ -559,9 +570,9 @@ void OemEventManager::handleUnifiedBIOSEvent(const uint8_t* eventData,
                 to_hex_string(eventData[7]) + "/Dev " +
                 to_hex_string(eventData[8] >> 3) + "/Fun " +
                 to_hex_string(eventData[8] & 0x7) + ", DIMM Failure Event: " +
-                lookupEventLabel(memoryError, eventType) + ", " +
+                lookupLabelOr(memoryError, eventType) + ", " +
                 getDimmDeviceName(eventData, 7) +
-                lookupEventLabel(memoryCxlEvent, eventData[11] & 0x7);
+                lookupLabelOr(memoryCxlEvent, eventData[11] & 0x7);
             break;
         }
         default:
@@ -596,12 +607,14 @@ void OemEventManager::handleMemoryError(
         {
             if (plat == 0)
             { // Intel
-                errorLog += "GeneralInfo: MEMORY_ECC_ERR(0x" +
-                            to_hex_string(generalInfo) + "), " + dimmLocation +
-                            ", DIMM Failure Event: " +
-                            memoryError[static_cast<uint8_t>(eventType)] +
-                            ", Major Code: 0x" + to_hex_string(eventData[11]) +
-                            ", Minor Code: 0x" + to_hex_string(eventData[12]);
+                errorLog +=
+                    "GeneralInfo: MEMORY_ECC_ERR(0x" +
+                    to_hex_string(generalInfo) + "), " + dimmLocation +
+                    ", DIMM Failure Event: " +
+                    lookupLabelOr(memoryError, static_cast<uint8_t>(eventType),
+                                  "Reserved") +
+                    ", Major Code: 0x" + to_hex_string(eventData[11]) +
+                    ", Minor Code: 0x" + to_hex_string(eventData[12]);
             }
             else
             { // AMD
@@ -609,7 +622,8 @@ void OemEventManager::handleMemoryError(
                     "GeneralInfo: MEMORY_ECC_ERR(0x" +
                     to_hex_string(generalInfo) + "), " + dimmLocation +
                     ", DIMM Failure Event: " +
-                    memoryError[static_cast<uint8_t>(eventType)] +
+                    lookupLabelOr(memoryError, static_cast<uint8_t>(eventType),
+                                  "Reserved") +
                     ", Major Code: 0x" + to_hex_string(eventData[11]) +
                     ", Minor Code: 0x" +
                     to_hex_string((eventData[13] << 8) | eventData[12], 4);
@@ -619,13 +633,11 @@ void OemEventManager::handleMemoryError(
         default:
             convertToDimmString(dimmInfo.socket, dimmInfo.channel,
                                 dimmInfo.slot, dimm);
-            uint8_t estrIdx =
-                (static_cast<uint8_t>(eventType) < memoryError.size())
-                    ? static_cast<uint8_t>(eventType)
-                    : (memoryError.size() - 1);
-            errorLog += "GeneralInfo: MEMORY_ECC_ERR(0x" +
-                        to_hex_string(generalInfo) + "), " + dimmLocation +
-                        ", DIMM Failure Event: " + memoryError[estrIdx];
+            errorLog +=
+                "GeneralInfo: MEMORY_ECC_ERR(0x" + to_hex_string(generalInfo) +
+                "), " + dimmLocation + ", DIMM Failure Event: " +
+                lookupLabelOr(memoryError, static_cast<uint8_t>(eventType),
+                              "Reserved");
             break;
     }
 }
@@ -633,15 +645,9 @@ void OemEventManager::handleMemoryError(
 void OemEventManager::handleSystemPostEvent(
     const uint8_t* eventData, std::string& errorLog, uint8_t generalInfo) const
 {
-    uint8_t certEventIdx = (eventData[10] < certEvent.size())
-                               ? eventData[10]
-                               : (certEvent.size() - 1);
     uint8_t failType = eventData[11] & 0xF;
     uint8_t errCode = eventData[12];
     PostError eventType = static_cast<PostError>(eventData[6] & 0xF);
-    uint8_t estrIdx = (static_cast<uint8_t>(eventType) < postError.size())
-                          ? static_cast<uint8_t>(eventType)
-                          : (postError.size() - 1);
 
     switch (eventType)
     {
@@ -657,25 +663,35 @@ void OemEventManager::handleSystemPostEvent(
             {
                 tempLog = "0x" + to_hex_string(eventData[11]);
             }
-            errorLog += "GeneralInfo: POST(0x" + to_hex_string(generalInfo) +
-                        "), POST Failure Event: " + postError[estrIdx] +
-                        ", Fail Type: " + tempLog + ", Error Code: 0x" +
-                        to_hex_string(errCode);
+            errorLog +=
+                "GeneralInfo: POST(0x" + to_hex_string(generalInfo) +
+                "), POST Failure Event: " +
+                lookupLabelOr(postError, static_cast<uint8_t>(eventType),
+                              "Reserved") +
+                ", Fail Type: " + tempLog + ", Error Code: 0x" +
+                to_hex_string(errCode);
             break;
         }
         case PostError::POST_GET_CERT_FAIL:
         {
-            errorLog += "GeneralInfo: POST(0x" + to_hex_string(generalInfo) +
-                        "), POST Failure Event: " + postError[estrIdx] +
-                        ", Failure Detail: " + certEvent[certEventIdx];
+            errorLog +=
+                "GeneralInfo: POST(0x" + to_hex_string(generalInfo) +
+                "), POST Failure Event: " +
+                lookupLabelOr(postError, static_cast<uint8_t>(eventType),
+                              "Reserved") +
+                ", Failure Detail: " +
+                lookupLabelOr(certEvent, eventData[10], "Reserved");
             break;
         }
         case PostError::POST_AMD_ABL_FAIL:
         {
             uint16_t ablErrCode = (eventData[13] << 8) | eventData[12];
-            errorLog += "GeneralInfo: POST(0x" + to_hex_string(generalInfo) +
-                        "), POST Failure Event: " + postError[estrIdx] +
-                        ", ABL Error Code: 0x" + to_hex_string(ablErrCode, 4);
+            errorLog +=
+                "GeneralInfo: POST(0x" + to_hex_string(generalInfo) +
+                "), POST Failure Event: " +
+                lookupLabelOr(postError, static_cast<uint8_t>(eventType),
+                              "Reserved") +
+                ", ABL Error Code: 0x" + to_hex_string(ablErrCode, 4);
             break;
         }
         case PostError::POST_BOOT_DRIVE_FAIL:
@@ -683,17 +699,22 @@ void OemEventManager::handleSystemPostEvent(
         case PostError::POST_CXL_NOT_READY:
         case PostError::POST_CXL_ERR_RECORD_CLEARED_BY_BIOS:
         {
-            errorLog += "GeneralInfo: POST(0x" + to_hex_string(generalInfo) +
-                        "), Bus " + to_hex_string(eventData[7]) + "/Dev " +
-                        to_hex_string(eventData[8] >> 3) + "/Fun " +
-                        to_hex_string(eventData[8] & 0x7) +
-                        ", POST Failure Event: " + postError[estrIdx];
+            errorLog +=
+                "GeneralInfo: POST(0x" + to_hex_string(generalInfo) +
+                "), Bus " + to_hex_string(eventData[7]) + "/Dev " +
+                to_hex_string(eventData[8] >> 3) + "/Fun " +
+                to_hex_string(eventData[8] & 0x7) + ", POST Failure Event: " +
+                lookupLabelOr(postError, static_cast<uint8_t>(eventType),
+                              "Reserved");
             break;
         }
         default:
         {
-            errorLog += "GeneralInfo: POST(0x" + to_hex_string(generalInfo) +
-                        "), POST Failure Event: " + postError[estrIdx];
+            errorLog +=
+                "GeneralInfo: POST(0x" + to_hex_string(generalInfo) +
+                "), POST Failure Event: " +
+                lookupLabelOr(postError, static_cast<uint8_t>(eventType),
+                              "Reserved");
             break;
         }
     }
