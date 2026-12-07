@@ -72,6 +72,11 @@ class DeviceUpdaterTest : public testing::Test
         return deviceUpdater.componentIndex;
     }
 
+    static void sendUpdateComponent(DeviceUpdater& deviceUpdater)
+    {
+        deviceUpdater.sendUpdateComponentRequest(0);
+    }
+
     static bool fwDataTimerRunning(const DeviceUpdater& deviceUpdater)
     {
         return deviceUpdater.reqFwDataTimer &&
@@ -883,4 +888,23 @@ TEST_F(DeviceUpdaterTest, NoFirstRequestFwDataEndsTheUpdateOnce)
     EXPECT_CALL(updateManager, updateDeviceCompletion(0, false)).Times(1);
     while (sd_event_run(event.get(), 0) > 0)
     {}
+}
+
+TEST_F(DeviceUpdaterTest, UpdateComponentNotSentCancelsTheUpdate)
+{
+    auto event = sdeventplus::Event::get_new();
+    TestInstanceIdDb instanceIdDb;
+    requester::Handler<requester::Request> reqHandler(
+        nullptr, event, instanceIdDb, false, std::chrono::seconds(1), 2,
+        std::chrono::milliseconds(100));
+    testing::StrictMock<TestUpdateManager> updateManager(event, reqHandler,
+                                                         instanceIdDb);
+    DeviceUpdater deviceUpdater(0, package, fwDeviceIDRecord, compImageInfos,
+                                compInfo, 512, &updateManager);
+
+    sendUpdateComponent(deviceUpdater);
+    // CancelUpdate is deferred; with no transport, its send reports failure
+    testing::Mock::VerifyAndClearExpectations(&updateManager);
+    EXPECT_CALL(updateManager, updateDeviceCompletion(0, false));
+    EXPECT_GT(sd_event_run(event.get(), 0), 0);
 }

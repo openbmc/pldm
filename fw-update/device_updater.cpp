@@ -302,6 +302,7 @@ void DeviceUpdater::sendPassCompTableRequest(size_t offset)
         error(
             "Failed to send pass component table request for endpoint ID '{EID}', response code '{RC}'",
             "EID", eid, "RC", rc);
+        failAndCancelUpdate();
     }
 }
 
@@ -439,6 +440,7 @@ void DeviceUpdater::sendUpdateComponentRequest(size_t offset)
         error(
             "Failed to send update request for endpoint ID '{EID}', response code '{RC}'",
             "EID", eid, "RC", rc);
+        failAndCancelUpdate();
     }
 }
 
@@ -1041,6 +1043,8 @@ void DeviceUpdater::sendActivateFirmwareRequest()
         error(
             "Failed to send activate firmware request for endpoint ID '{EID}', response code '{RC}'",
             "EID", eid, "RC", rc);
+        events::generateActivateFailed(targetPath, pkgVersion);
+        failAndCancelUpdate();
     }
 }
 
