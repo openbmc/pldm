@@ -6,6 +6,8 @@
 #include <phosphor-logging/lg2.hpp>
 #include <xyz/openbmc_project/Inventory/Decorator/Slot/client.hpp>
 
+#include <array>
+#include <cstddef>
 #include <cstdint>
 #include <iostream>
 #include <sstream>
@@ -14,6 +16,13 @@ namespace pldm
 {
 namespace oem_meta
 {
+
+template <std::size_t N>
+static constexpr const char* lookupEventLabel(
+    const std::array<const char*, N>& labels, std::size_t index)
+{
+    return index < labels.size() ? labels[index] : "Unknown";
+}
 
 int OemEventManager::processOemMetaEvent(
     pldm_tid_t tid, const uint8_t* eventData, size_t eventDataSize) const
@@ -350,14 +359,15 @@ void OemEventManager::handleUnifiedBIOSEvent(const uint8_t* eventData,
 
             errorLog +=
                 "GeneralInfo: MCAErr(0x" + to_hex_string(generalInfo) +
-                "), MCA Severity: " + errorSeverityDetail[mcaSeverity] +
+                "), MCA Severity: " +
+                lookupEventLabel(errorSeverityDetail, mcaSeverity) +
                 ", CPU Number: " + std::to_string(cpuNumber) +
                 ", Core Number: " + std::to_string(coreNumber) +
                 ", Machine Check Bank: " +
-                machineCheckBank[machineCheckBankNumber] + ", Error Info: 0x" +
-                to_hex_string(errorInfo, 6) + ", Error Code: 0x" +
-                to_hex_string(errorCode) + ", Error Status: 0x" +
-                to_hex_string(errorStatus);
+                lookupEventLabel(machineCheckBank, machineCheckBankNumber) +
+                ", Error Info: 0x" + to_hex_string(errorInfo, 6) +
+                ", Error Code: 0x" + to_hex_string(errorCode) +
+                ", Error Status: 0x" + to_hex_string(errorStatus);
             break;
         }
         case UnifiedError::UNIFIED_MCA_ERR_EXT:
@@ -370,12 +380,13 @@ void OemEventManager::handleUnifiedBIOSEvent(const uint8_t* eventData,
 
             errorLog +=
                 "GeneralInfo: MCAErrExt(0x" + to_hex_string(generalInfo) +
-                "), MCA Severity: " + errorSeverityDetail[mcaSeverity] +
+                "), MCA Severity: " +
+                lookupEventLabel(errorSeverityDetail, mcaSeverity) +
                 ", CPU Number: " + std::to_string(cpuNumber) +
                 ", Core Number: " + std::to_string(coreNumber) +
                 ", Machine Check Bank: " +
-                machineCheckBank[machineCheckBankNumber] + ", Error Code: 0x" +
-                to_hex_string(errorCode, 4);
+                lookupEventLabel(machineCheckBank, machineCheckBankNumber) +
+                ", Error Code: 0x" + to_hex_string(errorCode, 4);
             break;
         }
         case UnifiedError::UNIFIED_RP_PIO_1st:
@@ -530,25 +541,27 @@ void OemEventManager::handleUnifiedBIOSEvent(const uint8_t* eventData,
             uint8_t eventType = eventData[6] & 0x0F;
             errorLog +=
                 "GeneralInfo: PPR Events(0x" + to_hex_string(generalInfo) +
-                "), " + pprEvent[eventType] + ". DIMM Info: (" +
-                to_hex_string(eventData[7]) + to_hex_string(eventData[8]) +
-                to_hex_string(eventData[9]) + to_hex_string(eventData[10]) +
-                to_hex_string(eventData[11]) + to_hex_string(eventData[12]) +
-                to_hex_string(eventData[13]) + ")";
+                "), " + lookupEventLabel(pprEvent, eventType) +
+                ". DIMM Info: (" + to_hex_string(eventData[7]) +
+                to_hex_string(eventData[8]) + to_hex_string(eventData[9]) +
+                to_hex_string(eventData[10]) + to_hex_string(eventData[11]) +
+                to_hex_string(eventData[12]) + to_hex_string(eventData[13]) +
+                ")";
             break;
         }
         case UnifiedError::UNIFIED_CXL_MEM_ERR:
         {
             uint8_t eventType = eventData[10] & 0xF;
 
-            errorLog += "GeneralInfo: CXL Memory Error(0x" +
-                        to_hex_string(generalInfo) + "), Bus " +
-                        to_hex_string(eventData[7]) + "/Dev " +
-                        to_hex_string(eventData[8] >> 3) + "/Fun " +
-                        to_hex_string(eventData[8] & 0x7) +
-                        ", DIMM Failure Event: " + memoryError[eventType] +
-                        ", " + getDimmDeviceName(eventData, 7) +
-                        memoryCxlEvent[eventData[11] & 0x7];
+            errorLog +=
+                "GeneralInfo: CXL Memory Error(0x" +
+                to_hex_string(generalInfo) + "), Bus " +
+                to_hex_string(eventData[7]) + "/Dev " +
+                to_hex_string(eventData[8] >> 3) + "/Fun " +
+                to_hex_string(eventData[8] & 0x7) + ", DIMM Failure Event: " +
+                lookupEventLabel(memoryError, eventType) + ", " +
+                getDimmDeviceName(eventData, 7) +
+                lookupEventLabel(memoryCxlEvent, eventData[11] & 0x7);
             break;
         }
         default:
