@@ -18,6 +18,24 @@
       "serverId": "adbd0a64-1f21-4d83-b585-671fe73cb6e4"
     },
     {
+      "unresolved": false,
+      "key": {
+        "uuid": "577798d8_d3eca935",
+        "filename": "/COMMIT_MSG",
+        "patchSetId": 5
+      },
+      "lineNbr": 0,
+      "author": {
+        "id": 1003113
+      },
+      "writtenOn": "2026-12-08T18:07:49Z",
+      "side": 1,
+      "message": "Done, shortened in patch set 6.",
+      "parentUuid": "7622e189_a728766d",
+      "revId": "e48112daef2cb955296f9fcfa441676f097707e0",
+      "serverId": "adbd0a64-1f21-4d83-b585-671fe73cb6e4"
+    },
+    {
       "unresolved": true,
       "key": {
         "uuid": "bfec1935_01bc88c3",
@@ -31,6 +49,24 @@
       "writtenOn": "2026-12-08T07:53:40Z",
       "side": 1,
       "message": "Please drop this",
+      "revId": "e48112daef2cb955296f9fcfa441676f097707e0",
+      "serverId": "adbd0a64-1f21-4d83-b585-671fe73cb6e4"
+    },
+    {
+      "unresolved": false,
+      "key": {
+        "uuid": "ad2b90ea_d1906b15",
+        "filename": "/COMMIT_MSG",
+        "patchSetId": 5
+      },
+      "lineNbr": 58,
+      "author": {
+        "id": 1003113
+      },
+      "writtenOn": "2026-12-08T18:07:49Z",
+      "side": 1,
+      "message": "Done.",
+      "parentUuid": "bfec1935_01bc88c3",
       "revId": "e48112daef2cb955296f9fcfa441676f097707e0",
       "serverId": "adbd0a64-1f21-4d83-b585-671fe73cb6e4"
     },
@@ -52,6 +88,24 @@
       "serverId": "adbd0a64-1f21-4d83-b585-671fe73cb6e4"
     },
     {
+      "unresolved": false,
+      "key": {
+        "uuid": "68f26d50_4ee4b726",
+        "filename": "fw-update/item_update_manager.cpp",
+        "patchSetId": 5
+      },
+      "lineNbr": 194,
+      "author": {
+        "id": 1003113
+      },
+      "writtenOn": "2026-12-08T18:07:49Z",
+      "side": 1,
+      "message": "Done.",
+      "parentUuid": "707eaaed_4406e582",
+      "revId": "e48112daef2cb955296f9fcfa441676f097707e0",
+      "serverId": "adbd0a64-1f21-4d83-b585-671fe73cb6e4"
+    },
+    {
       "unresolved": true,
       "key": {
         "uuid": "1df8b184_a2801076",
@@ -69,6 +123,24 @@
       "serverId": "adbd0a64-1f21-4d83-b585-671fe73cb6e4"
     },
     {
+      "unresolved": false,
+      "key": {
+        "uuid": "73de36ca_76fe701a",
+        "filename": "fw-update/update_manager.cpp",
+        "patchSetId": 5
+      },
+      "lineNbr": 264,
+      "author": {
+        "id": 1003113
+      },
+      "writtenOn": "2026-12-08T18:07:49Z",
+      "side": 1,
+      "message": "Done. The record is now skipped before its descriptors are compared, so it matches no device, as in ItemUpdateManager.",
+      "parentUuid": "1df8b184_a2801076",
+      "revId": "e48112daef2cb955296f9fcfa441676f097707e0",
+      "serverId": "adbd0a64-1f21-4d83-b585-671fe73cb6e4"
+    },
+    {
       "unresolved": true,
       "key": {
         "uuid": "250c779b_224a6203",
@@ -82,6 +154,24 @@
       "writtenOn": "2026-12-08T07:53:40Z",
       "side": 1,
       "message": "I don\u0027t think we need to update skippedEids here since the package was never valid for eid to begin with",
+      "revId": "e48112daef2cb955296f9fcfa441676f097707e0",
+      "serverId": "adbd0a64-1f21-4d83-b585-671fe73cb6e4"
+    },
+    {
+      "unresolved": false,
+      "key": {
+        "uuid": "c142504f_53fd207f",
+        "filename": "fw-update/update_manager.cpp",
+        "patchSetId": 5
+      },
+      "lineNbr": 280,
+      "author": {
+        "id": 1003113
+      },
+      "writtenOn": "2026-12-08T18:07:49Z",
+      "side": 1,
+      "message": "Done, the emptyRecordEids loop is gone.",
+      "parentUuid": "250c779b_224a6203",
       "revId": "e48112daef2cb955296f9fcfa441676f097707e0",
       "serverId": "adbd0a64-1f21-4d83-b585-671fe73cb6e4"
     }
