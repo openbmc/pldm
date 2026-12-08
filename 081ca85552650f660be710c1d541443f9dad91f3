@@ -1,0 +1,38 @@
+{
+  "comments": [
+    {
+      "unresolved": true,
+      "key": {
+        "uuid": "56a2effd_79931075",
+        "filename": "platform-mc/terminus.cpp",
+        "patchSetId": 45
+      },
+      "lineNbr": 336,
+      "author": {
+        "id": 1002395
+      },
+      "writtenOn": "2026-12-08T07:41:47Z",
+      "side": 1,
+      "message": "Shouldn\u0027t we check the return value of this function?",
+      "revId": "081ca85552650f660be710c1d541443f9dad91f3",
+      "serverId": "adbd0a64-1f21-4d83-b585-671fe73cb6e4"
+    },
+    {
+      "unresolved": true,
+      "key": {
+        "uuid": "eb81eb42_512f5ef1",
+        "filename": "platform-mc/terminus.cpp",
+        "patchSetId": 45
+      },
+      "lineNbr": 353,
+      "author": {
+        "id": 1002395
+      },
+      "writtenOn": "2026-12-08T07:41:47Z",
+      "side": 1,
+      "message": "can we use ordinary for loop here?",
+      "revId": "081ca85552650f660be710c1d541443f9dad91f3",
+      "serverId": "adbd0a64-1f21-4d83-b585-671fe73cb6e4"
+    }
+  ]
+}
