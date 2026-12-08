@@ -1,0 +1,89 @@
+{
+  "comments": [
+    {
+      "unresolved": true,
+      "key": {
+        "uuid": "7622e189_a728766d",
+        "filename": "/COMMIT_MSG",
+        "patchSetId": 5
+      },
+      "lineNbr": 0,
+      "author": {
+        "id": 1002297
+      },
+      "writtenOn": "2026-12-08T07:53:40Z",
+      "side": 1,
+      "message": "nit: Commit message is too verbose",
+      "revId": "e48112daef2cb955296f9fcfa441676f097707e0",
+      "serverId": "adbd0a64-1f21-4d83-b585-671fe73cb6e4"
+    },
+    {
+      "unresolved": true,
+      "key": {
+        "uuid": "bfec1935_01bc88c3",
+        "filename": "/COMMIT_MSG",
+        "patchSetId": 5
+      },
+      "lineNbr": 58,
+      "author": {
+        "id": 1002297
+      },
+      "writtenOn": "2026-12-08T07:53:40Z",
+      "side": 1,
+      "message": "Please drop this",
+      "revId": "e48112daef2cb955296f9fcfa441676f097707e0",
+      "serverId": "adbd0a64-1f21-4d83-b585-671fe73cb6e4"
+    },
+    {
+      "unresolved": true,
+      "key": {
+        "uuid": "707eaaed_4406e582",
+        "filename": "fw-update/item_update_manager.cpp",
+        "patchSetId": 5
+      },
+      "lineNbr": 194,
+      "author": {
+        "id": 1002297
+      },
+      "writtenOn": "2026-12-08T07:53:40Z",
+      "side": 1,
+      "message": "Please add eid to the log",
+      "revId": "e48112daef2cb955296f9fcfa441676f097707e0",
+      "serverId": "adbd0a64-1f21-4d83-b585-671fe73cb6e4"
+    },
+    {
+      "unresolved": true,
+      "key": {
+        "uuid": "1df8b184_a2801076",
+        "filename": "fw-update/update_manager.cpp",
+        "patchSetId": 5
+      },
+      "lineNbr": 264,
+      "author": {
+        "id": 1002297
+      },
+      "writtenOn": "2026-12-08T07:53:40Z",
+      "side": 1,
+      "message": "Can we not match a record with no applicable components instead? ItemUpdateManager currently treats such a record as not applicable",
+      "revId": "e48112daef2cb955296f9fcfa441676f097707e0",
+      "serverId": "adbd0a64-1f21-4d83-b585-671fe73cb6e4"
+    },
+    {
+      "unresolved": true,
+      "key": {
+        "uuid": "250c779b_224a6203",
+        "filename": "fw-update/update_manager.cpp",
+        "patchSetId": 5
+      },
+      "lineNbr": 280,
+      "author": {
+        "id": 1002297
+      },
+      "writtenOn": "2026-12-08T07:53:40Z",
+      "side": 1,
+      "message": "I don\u0027t think we need to update skippedEids here since the package was never valid for eid to begin with",
+      "revId": "e48112daef2cb955296f9fcfa441676f097707e0",
+      "serverId": "adbd0a64-1f21-4d83-b585-671fe73cb6e4"
+    }
+  ]
+}
