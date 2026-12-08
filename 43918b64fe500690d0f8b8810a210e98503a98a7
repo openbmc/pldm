@@ -18,6 +18,24 @@
       "serverId": "adbd0a64-1f21-4d83-b585-671fe73cb6e4"
     },
     {
+      "unresolved": false,
+      "key": {
+        "uuid": "6fe95781_ddbf9643",
+        "filename": "/COMMIT_MSG",
+        "patchSetId": 3
+      },
+      "lineNbr": 19,
+      "author": {
+        "id": 1003003
+      },
+      "writtenOn": "2026-12-08T07:25:02Z",
+      "side": 1,
+      "message": "I do not have a platform with a terminus that returns a short PDR, so\nthis is covered by unit tests only.",
+      "parentUuid": "1e329319_380bc2c4",
+      "revId": "43918b64fe500690d0f8b8810a210e98503a98a7",
+      "serverId": "adbd0a64-1f21-4d83-b585-671fe73cb6e4"
+    },
+    {
       "unresolved": true,
       "key": {
         "uuid": "834430c4_aa72e470",
@@ -31,6 +49,24 @@
       "writtenOn": "2026-11-19T09:46:16Z",
       "side": 1,
       "message": "Suggest creating this directly inside the test case below that consumes it.",
+      "revId": "43918b64fe500690d0f8b8810a210e98503a98a7",
+      "serverId": "adbd0a64-1f21-4d83-b585-671fe73cb6e4"
+    },
+    {
+      "unresolved": false,
+      "key": {
+        "uuid": "994d3391_5d8e30f5",
+        "filename": "platform-mc/test/terminus_test.cpp",
+        "patchSetId": 3
+      },
+      "lineNbr": 628,
+      "author": {
+        "id": 1003003
+      },
+      "writtenOn": "2026-12-08T07:25:02Z",
+      "side": 1,
+      "message": "Done. The PDR is now built inside the test that uses it, and the\nshared helper is removed.",
+      "parentUuid": "834430c4_aa72e470",
       "revId": "43918b64fe500690d0f8b8810a210e98503a98a7",
       "serverId": "adbd0a64-1f21-4d83-b585-671fe73cb6e4"
     },
@@ -52,6 +88,24 @@
       "serverId": "adbd0a64-1f21-4d83-b585-671fe73cb6e4"
     },
     {
+      "unresolved": false,
+      "key": {
+        "uuid": "0244ba9f_90a5c8c9",
+        "filename": "platform-mc/test/terminus_test.cpp",
+        "patchSetId": 3
+      },
+      "lineNbr": 660,
+      "author": {
+        "id": 1003003
+      },
+      "writtenOn": "2026-12-08T07:25:02Z",
+      "side": 1,
+      "message": "Done. Split into two tests. The first has only the short records. The\nsecond comment now says the first two records have no room for a header.",
+      "parentUuid": "e989e1ae_2391d6f5",
+      "revId": "43918b64fe500690d0f8b8810a210e98503a98a7",
+      "serverId": "adbd0a64-1f21-4d83-b585-671fe73cb6e4"
+    },
+    {
       "unresolved": true,
       "key": {
         "uuid": "f06a6e1c_ece85bda",
@@ -65,6 +119,24 @@
       "writtenOn": "2026-11-19T09:46:16Z",
       "side": 1,
       "message": "Should we check for empty / invalid terminus name after adding bad pdr also?",
+      "revId": "43918b64fe500690d0f8b8810a210e98503a98a7",
+      "serverId": "adbd0a64-1f21-4d83-b585-671fe73cb6e4"
+    },
+    {
+      "unresolved": false,
+      "key": {
+        "uuid": "5f3971b1_38072d7d",
+        "filename": "platform-mc/test/terminus_test.cpp",
+        "patchSetId": 3
+      },
+      "lineNbr": 662,
+      "author": {
+        "id": 1003003
+      },
+      "writtenOn": "2026-12-08T07:25:02Z",
+      "side": 1,
+      "message": "Done. The first test now checks that the terminus keeps its default\nname after the short records. The second checks the name from the valid\nPDR.",
+      "parentUuid": "f06a6e1c_ece85bda",
       "revId": "43918b64fe500690d0f8b8810a210e98503a98a7",
       "serverId": "adbd0a64-1f21-4d83-b585-671fe73cb6e4"
     }
