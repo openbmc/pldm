@@ -49,8 +49,8 @@ TEST(TerminusTest, parseSensorAuxiliaryNamesPDRTest)
         PLDM_SENSOR_AUXILIARY_NAMES_PDR, // PDRType
         0x0,
         0x0,                             // recordChangeNumber
-        0x0,
-        21,                              // dataLength
+        21,
+        0x0,                             // dataLength
         0,
         0x0,                             // PLDMTerminusHandle
         0x1,
@@ -98,6 +98,8 @@ TEST(TerminusTest, parseSensorAuxiliaryNamesPDRTest)
         0x00  // Entity Name "S0"
     };
 
+    // An incomplete record must not stop discovery of valid records.
+    t1.pdrs.emplace_back();
     t1.pdrs.emplace_back(pdr1);
     t1.pdrs.emplace_back(pdr2);
     t1.parseTerminusPDRs();
@@ -115,7 +117,7 @@ TEST(TerminusTest, parseSensorAuxiliaryNamesPDRTest)
     EXPECT_EQ(1, names[0].size());
     EXPECT_EQ("en", names[0][0].first);
     EXPECT_EQ("TEMP1", names[0][0].second);
-    EXPECT_EQ(2, t1.pdrs.size());
+    EXPECT_EQ(3, t1.pdrs.size());
     EXPECT_EQ("S0_1", t1.getTerminusName().value());
 }
 
@@ -133,8 +135,8 @@ TEST(TerminusTest, parseSensorAuxiliaryMultiNamesPDRTest)
         PLDM_SENSOR_AUXILIARY_NAMES_PDR, // PDRType
         0x0,
         0x0,                             // recordChangeNumber
-        0x0,
-        53,                              // dataLength
+        53,
+        0x0,                             // dataLength
         0,
         0x0,                             // PLDMTerminusHandle
         0x1,
@@ -253,8 +255,8 @@ TEST(TerminusTest, parseSensorAuxiliaryNamesMultiSensorsPDRTest)
         PLDM_SENSOR_AUXILIARY_NAMES_PDR, // PDRType
         0x0,
         0x0,                             // recordChangeNumber
-        0x0,
-        54,                              // dataLength
+        54,
+        0x0,                             // dataLength
         0,
         0x0,                             // PLDMTerminusHandle
         0x1,
@@ -617,4 +619,111 @@ TEST(TerminusTest, parsePDRTestNoSensorPDR)
 
     auto sensorAuxNames = t1.getSensorAuxiliaryNames(1);
     EXPECT_EQ(nullptr, sensorAuxNames);
+}
+
+namespace
+{
+
+/** Build a PDR whose header length matches the payload size. */
+std::vector<uint8_t> makePdr(uint8_t type, const std::vector<uint8_t>& payload)
+{
+    std::vector<uint8_t> pdr{
+        0x1,
+        0x0,
+        0x0,
+        0x0,                                       // record handle
+        0x1,                                       // PDRHeaderVersion
+        type,                                      // PDRType
+        0x0,
+        0x0,                                       // recordChangeNumber
+        static_cast<uint8_t>(payload.size()),
+        static_cast<uint8_t>(payload.size() >> 8), // dataLength
+    };
+    pdr.insert(pdr.end(), payload.begin(), payload.end());
+    return pdr;
+}
+
+/** Sensor Auxiliary Names PDR payload naming sensor @p sensorId "T1". */
+std::vector<uint8_t> sensorAuxNamesPayload(uint8_t sensorId)
+{
+    return {
+        0x0,      0x0,                    // PLDMTerminusHandle
+        sensorId, 0x0,                    // sensorID
+        0x1,                              // sensorCount
+        0x1,                              // nameStringCount
+        'e',      'n',
+        0x0,                              // nameLanguageTag
+        0x0,      'T', 0x0, '1', 0x0, 0x0 // sensorName
+    };
+}
+
+} // namespace
+
+TEST(TerminusTest, parsePDRSkipsRecordWithInvalidLength)
+{
+    auto event = sdeventplus::Event::get_default();
+    auto t1 = pldm::platform_mc::Terminus(
+        1, 1 << PLDM_BASE | 1 << PLDM_PLATFORM, event);
+
+    auto longer =
+        makePdr(PLDM_SENSOR_AUXILIARY_NAMES_PDR, sensorAuxNamesPayload(2));
+    longer[8]++; // dataLength claims one byte more than the record holds
+    auto shorter =
+        makePdr(PLDM_SENSOR_AUXILIARY_NAMES_PDR, sensorAuxNamesPayload(3));
+    shorter[8]--; // dataLength claims one byte less than the record holds
+
+    t1.pdrs.emplace_back(std::move(longer));
+    t1.pdrs.emplace_back(std::move(shorter));
+    t1.pdrs.emplace_back(
+        makePdr(PLDM_SENSOR_AUXILIARY_NAMES_PDR, sensorAuxNamesPayload(1)));
+    t1.parseTerminusPDRs();
+
+    EXPECT_EQ(nullptr, t1.getSensorAuxiliaryNames(2));
+    EXPECT_EQ(nullptr, t1.getSensorAuxiliaryNames(3));
+    EXPECT_NE(nullptr, t1.getSensorAuxiliaryNames(1));
+}
+
+TEST(TerminusTest, parseSensorAuxiliaryNamesPDRRejectsMalformedRecords)
+{
+    const std::vector<std::pair<std::string, std::vector<uint8_t>>> cases{
+        {"record ends before the names", {0x0, 0x0, 0x2, 0x0}},
+        {"sensor count exceeds the names present",
+         {0x0, 0x0, 0x2, 0x0, 0x2, 0x1, 'e', 'n', 0x0, 0x0, 'T', 0x0, 0x0}},
+        {"language tag is not terminated",
+         {0x0, 0x0, 0x2, 0x0, 0x1, 0x1, 'e', 'n'}},
+        {"sensor name is not terminated",
+         {0x0, 0x0, 0x2, 0x0, 0x1, 0x1, 'e', 'n', 0x0, 0x0, 'T', 0x0, '1'}},
+    };
+
+    auto event = sdeventplus::Event::get_default();
+    for (const auto& [name, payload] : cases)
+    {
+        SCOPED_TRACE(name);
+        auto t1 = pldm::platform_mc::Terminus(
+            1, 1 << PLDM_BASE | 1 << PLDM_PLATFORM, event);
+        t1.pdrs.emplace_back(makePdr(PLDM_SENSOR_AUXILIARY_NAMES_PDR, payload));
+        t1.pdrs.emplace_back(
+            makePdr(PLDM_SENSOR_AUXILIARY_NAMES_PDR, sensorAuxNamesPayload(1)));
+        t1.parseTerminusPDRs();
+
+        EXPECT_EQ(nullptr, t1.getSensorAuxiliaryNames(2));
+        EXPECT_NE(nullptr, t1.getSensorAuxiliaryNames(1));
+    }
+}
+
+TEST(TerminusTest, parseEntityAuxiliaryNamesPDRRejectsShortPayload)
+{
+    auto event = sdeventplus::Event::get_default();
+    auto t1 = pldm::platform_mc::Terminus(
+        1, 1 << PLDM_BASE | 1 << PLDM_PLATFORM, event);
+
+    // Shorter than the fixed fields that precede the names.
+    t1.pdrs.emplace_back(
+        makePdr(PLDM_ENTITY_AUXILIARY_NAMES_PDR, {0x3, 0x80, 0x1, 0x0}));
+    t1.pdrs.emplace_back(
+        makePdr(PLDM_SENSOR_AUXILIARY_NAMES_PDR, sensorAuxNamesPayload(1)));
+    t1.parseTerminusPDRs();
+
+    EXPECT_EQ("Terminus_1", t1.getTerminusName().value());
+    EXPECT_NE(nullptr, t1.getSensorAuxiliaryNames(1));
 }

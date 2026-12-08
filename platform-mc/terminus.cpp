@@ -3,12 +3,18 @@
 #include "common/start_lifetime_as.hpp"
 #include "dbus_impl_fru.hpp"
 
+#include <endian.h>
 #include <libpldm/platform.h>
 
 #include <common/utils.hpp>
 
+#include <algorithm>
+#include <cstddef>
+#include <cstring>
 #include <memory>
 #include <ranges>
+#include <span>
+#include <string_view>
 
 namespace pldm
 {
@@ -165,7 +171,18 @@ void Terminus::parseTerminusPDRs()
 {
     for (auto& pdr : pdrs)
     {
+        constexpr auto headerSize = sizeof(pldm_pdr_hdr);
+        if (pdr.size() < headerSize)
+        {
+            lg2::error("Incomplete PDR header for terminus {TID}", "TID", tid);
+            continue;
+        }
         auto pdrHdr = std::start_lifetime_as<pldm_pdr_hdr>(pdr.data());
+        if (le16toh(pdrHdr->length) != pdr.size() - headerSize)
+        {
+            lg2::error("Invalid PDR length for terminus {TID}", "TID", tid);
+            continue;
+        }
         switch (pdrHdr->type)
         {
             case PLDM_SENSOR_AUXILIARY_NAMES_PDR:
@@ -330,42 +347,74 @@ std::shared_ptr<SensorAuxiliaryNames> Terminus::getSensorAuxiliaryNames(
 std::shared_ptr<SensorAuxiliaryNames> Terminus::parseSensorAuxiliaryNamesPDR(
     const std::vector<uint8_t>& pdrData)
 {
-    constexpr uint8_t nullTerminator = 0;
-    auto pdr = reinterpret_cast<const struct pldm_sensor_auxiliary_names_pdr*>(
-        pdrData.data());
-    const uint8_t* ptr = pdr->names;
+    constexpr auto namesOffset =
+        offsetof(pldm_sensor_auxiliary_names_pdr, names);
+    if (pdrData.size() < namesOffset)
+    {
+        return nullptr;
+    }
+
+    constexpr auto sensorIdOffset =
+        offsetof(pldm_sensor_auxiliary_names_pdr, sensor_id);
+    constexpr auto sensorCountOffset =
+        offsetof(pldm_sensor_auxiliary_names_pdr, sensor_count);
+    const auto bytes = std::span<const uint8_t>(pdrData);
+    const auto sensorId = static_cast<uint16_t>(
+        bytes[sensorIdOffset] | (uint16_t{bytes[sensorIdOffset + 1]} << 8));
+    const auto sensorCount = bytes[sensorCountOffset];
+    auto names = bytes.subspan(namesOffset);
     std::vector<AuxiliaryNames> sensorAuxNames{};
     char16_t alignedBuffer[PLDM_STR_UTF_16_MAX_LEN];
     for ([[maybe_unused]] const auto& sensor :
-         std::views::iota(0, static_cast<int>(pdr->sensor_count)))
+         std::views::iota(0, static_cast<int>(sensorCount)))
     {
-        const uint8_t nameStringCount = static_cast<uint8_t>(*ptr);
-        ptr += sizeof(uint8_t);
+        if (names.empty())
+        {
+            return nullptr;
+        }
+        const auto nameStringCount = names.front();
+        names = names.subspan(1);
         AuxiliaryNames nameStrings{};
         for ([[maybe_unused]] const auto& count :
              std::views::iota(0, static_cast<int>(nameStringCount)))
         {
-            std::string_view nameLanguageTag(
-                reinterpret_cast<const char*>(ptr));
-            ptr += nameLanguageTag.size() + sizeof(nullTerminator);
-
-            int u16NameStringLen = 0;
-            for (int i = 0; ptr[i] != 0 || ptr[i + 1] != 0; i += 2)
+            const auto tagEnd = std::ranges::find(names, uint8_t{0});
+            if (tagEnd == names.end())
             {
-                u16NameStringLen++;
-            }
-            /* include terminator */
-            u16NameStringLen++;
-
-            std::fill(std::begin(alignedBuffer), std::end(alignedBuffer), 0);
-            if (u16NameStringLen > PLDM_STR_UTF_16_MAX_LEN)
-            {
-                lg2::error("Sensor name too long.");
                 return nullptr;
             }
-            memcpy(alignedBuffer, ptr, u16NameStringLen * sizeof(uint16_t));
-            std::u16string u16NameString(alignedBuffer, u16NameStringLen);
-            ptr += u16NameString.size() * sizeof(uint16_t);
+            const auto tagSize =
+                static_cast<std::size_t>(tagEnd - names.begin());
+            const std::string_view nameLanguageTag(
+                reinterpret_cast<const char*>(names.data()), tagSize);
+            names = names.subspan(tagSize + 1);
+
+            constexpr auto unitSize = sizeof(char16_t);
+            const auto maxUnits =
+                std::min(names.size() / unitSize, std::size(alignedBuffer));
+            std::size_t nameUnits = 0;
+            while (nameUnits < maxUnits &&
+                   (names[nameUnits * unitSize] != 0 ||
+                    names[nameUnits * unitSize + 1] != 0))
+            {
+                ++nameUnits;
+            }
+            if (nameUnits == maxUnits)
+            {
+                if (nameUnits == std::size(alignedBuffer))
+                {
+                    lg2::error("Sensor name too long.");
+                }
+                return nullptr;
+            }
+            /* include terminator */
+            ++nameUnits;
+
+            std::fill(std::begin(alignedBuffer), std::end(alignedBuffer), 0);
+            const auto nameSize = nameUnits * unitSize;
+            std::memcpy(alignedBuffer, names.data(), nameSize);
+            std::u16string u16NameString(alignedBuffer, nameUnits);
+            names = names.subspan(nameSize);
             std::transform(u16NameString.cbegin(), u16NameString.cend(),
                            u16NameString.begin(),
                            [](uint16_t utf16) { return be16toh(utf16); });
@@ -392,8 +441,8 @@ std::shared_ptr<SensorAuxiliaryNames> Terminus::parseSensorAuxiliaryNamesPDR(
         }
         sensorAuxNames.emplace_back(std::move(nameStrings));
     }
-    return std::make_shared<SensorAuxiliaryNames>(
-        pdr->sensor_id, pdr->sensor_count, std::move(sensorAuxNames));
+    return std::make_shared<SensorAuxiliaryNames>(sensorId, sensorCount,
+                                                  std::move(sensorAuxNames));
 }
 
 std::shared_ptr<EntityAuxiliaryNames> Terminus::parseEntityAuxiliaryNamesPDR(
@@ -401,6 +450,10 @@ std::shared_ptr<EntityAuxiliaryNames> Terminus::parseEntityAuxiliaryNamesPDR(
 {
     auto names_offset = sizeof(struct pldm_pdr_hdr) +
                         PLDM_PDR_ENTITY_AUXILIARY_NAME_PDR_MIN_LENGTH;
+    if (pdrData.size() < names_offset)
+    {
+        return nullptr;
+    }
     auto names_size = pdrData.size() - names_offset;
 
     size_t decodedPdrSize =

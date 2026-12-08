@@ -89,7 +89,8 @@ TEST_F(PlatformManagerTest, initTerminusTest)
         0x0,                     // recordChangeNumber
         PLDM_PDR_NUMERIC_SENSOR_PDR_FIXED_LENGTH +
             PLDM_PDR_NUMERIC_SENSOR_PDR_VARIED_SENSOR_DATA_SIZE_MIN_LENGTH +
-            PLDM_PDR_NUMERIC_SENSOR_PDR_VARIED_RANGE_FIELD_MIN_LENGTH,
+            PLDM_PDR_NUMERIC_SENSOR_PDR_VARIED_RANGE_FIELD_MIN_LENGTH -
+            sizeof(pldm_pdr_hdr),
         0,                             // dataLength
         0,
         0,                             // PLDMTerminusHandle
@@ -257,7 +258,8 @@ TEST_F(PlatformManagerTest, parseTerminusNameTest)
         0x0,                     // recordChangeNumber
         PLDM_PDR_NUMERIC_SENSOR_PDR_FIXED_LENGTH +
             PLDM_PDR_NUMERIC_SENSOR_PDR_VARIED_SENSOR_DATA_SIZE_MIN_LENGTH +
-            PLDM_PDR_NUMERIC_SENSOR_PDR_VARIED_RANGE_FIELD_MIN_LENGTH,
+            PLDM_PDR_NUMERIC_SENSOR_PDR_VARIED_RANGE_FIELD_MIN_LENGTH -
+            sizeof(pldm_pdr_hdr),
         0,                             // dataLength
         0,
         0,                             // PLDMTerminusHandle
@@ -417,7 +419,8 @@ TEST_F(PlatformManagerTest, initTerminusDontSupportGetPDRTest)
         0x0,                     // recordChangeNumber
         PLDM_PDR_NUMERIC_SENSOR_PDR_FIXED_LENGTH +
             PLDM_PDR_NUMERIC_SENSOR_PDR_VARIED_SENSOR_DATA_SIZE_MIN_LENGTH +
-            PLDM_PDR_NUMERIC_SENSOR_PDR_VARIED_RANGE_FIELD_MIN_LENGTH,
+            PLDM_PDR_NUMERIC_SENSOR_PDR_VARIED_RANGE_FIELD_MIN_LENGTH -
+            sizeof(pldm_pdr_hdr),
         0,                             // dataLength
         0,
         0,                             // PLDMTerminusHandle
