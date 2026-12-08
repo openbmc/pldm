@@ -1,0 +1,61 @@
+{
+  "comments": [
+    {
+      "unresolved": true,
+      "key": {
+        "uuid": "d9767bd5_324a9788",
+        "filename": "/COMMIT_MSG",
+        "patchSetId": 5
+      },
+      "lineNbr": 14,
+      "author": {
+        "id": 1000274
+      },
+      "writtenOn": "2026-12-08T19:26:56Z",
+      "side": 1,
+      "message": "```suggestion\nwithout self-contained activation still wait for an external reset.\n``` without self-contained activation still wait for other activation methods.",
+      "revId": "715cea33b87fca34271a1baccbadbf291369f08b",
+      "serverId": "adbd0a64-1f21-4d83-b585-671fe73cb6e4"
+    },
+    {
+      "unresolved": true,
+      "key": {
+        "uuid": "b6f0f9e6_b863eb4e",
+        "filename": "/COMMIT_MSG",
+        "patchSetId": 5
+      },
+      "lineNbr": 18,
+      "author": {
+        "id": 1000274
+      },
+      "writtenOn": "2026-12-08T19:26:56Z",
+      "side": 1,
+      "message": "Can we re-word this for clarity ?",
+      "range": {
+        "startLine": 17,
+        "startChar": 57,
+        "endLine": 18,
+        "endChar": 46
+      },
+      "revId": "715cea33b87fca34271a1baccbadbf291369f08b",
+      "serverId": "adbd0a64-1f21-4d83-b585-671fe73cb6e4"
+    },
+    {
+      "unresolved": true,
+      "key": {
+        "uuid": "cbac8c5c_fe2914f2",
+        "filename": "fw-update/device_updater.cpp",
+        "patchSetId": 5
+      },
+      "lineNbr": 1258,
+      "author": {
+        "id": 1000274
+      },
+      "writtenOn": "2026-12-08T19:26:56Z",
+      "side": 1,
+      "message": "An open point - spec defines the estimatedTimeForSelfContainedActivation to be a uint16_t field with value representing the time in seconds. The absolute max of this can be ~18 hours and that is an extremely long period time to wait. This may also lead to denial of service for firmware updates (for 18 hours!) if estimatedTime is a huge value. Do you think we need to discuss an upper bound for this value despite spec providing a uint16_t timeout?",
+      "revId": "715cea33b87fca34271a1baccbadbf291369f08b",
+      "serverId": "adbd0a64-1f21-4d83-b585-671fe73cb6e4"
+    }
+  ]
+}
