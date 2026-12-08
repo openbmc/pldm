@@ -375,9 +375,11 @@ exec::task<int> TerminusManager::initMctpTerminus(const MctpInfo& mctpInfo)
         co_return PLDM_ERROR;
     }
 
+    std::shared_ptr<Terminus> terminus;
     try
     {
-        termini[tid] = std::make_shared<Terminus>(tid, supportedTypes, event);
+        terminus = std::make_shared<Terminus>(tid, supportedTypes, event);
+        termini[tid] = terminus;
     }
     catch (const sdbusplus::exception_t& e)
     {
@@ -392,7 +394,7 @@ exec::task<int> TerminusManager::initMctpTerminus(const MctpInfo& mctpInfo)
     std::vector<uint8_t> pldmCmds(size);
     while ((type < PLDM_MAX_TYPES))
     {
-        if (!termini[tid]->doesSupportType(type))
+        if (!terminus->doesSupportType(type))
         {
             type++;
             continue;
@@ -406,7 +408,7 @@ exec::task<int> TerminusManager::initMctpTerminus(const MctpInfo& mctpInfo)
                 "Failed to Get PLDM Version for terminus {TID}, PLDM Type {TYPE}, error {ERROR}",
                 "TID", tid, "TYPE", type, "ERROR", rc);
         }
-        termini[tid]->setSupportedTypeVersions(type, version);
+        terminus->setSupportedTypeVersions(type, version);
         std::vector<bitfield8_t> cmds(PLDM_MAX_CMDS_PER_TYPE / 8);
         rc = co_await getPLDMCommands(tid, type, version, cmds.data());
         if (rc)
@@ -430,7 +432,7 @@ exec::task<int> TerminusManager::initMctpTerminus(const MctpInfo& mctpInfo)
         }
         type++;
     }
-    termini[tid]->setSupportedCommands(pldmCmds);
+    terminus->setSupportedCommands(pldmCmds);
 
     /* Use the MCTP target name as the default terminus name */
     MctpInfoName mctpInfoName = std::get<4>(mctpInfo);
@@ -438,7 +440,7 @@ exec::task<int> TerminusManager::initMctpTerminus(const MctpInfo& mctpInfo)
     {
         lg2::info("Terminus {TID} has default Terminus Name {NAME}", "NAME",
                   mctpInfoName.value(), "TID", tid);
-        termini[tid]->setTerminusName(mctpInfoName.value());
+        terminus->setTerminusName(mctpInfoName.value());
     }
 
     co_return PLDM_SUCCESS;
