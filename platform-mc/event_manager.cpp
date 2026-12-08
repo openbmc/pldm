@@ -28,7 +28,8 @@ int EventManager::handlePlatformEvent(
     const uint8_t* eventData, size_t eventDataSize)
 {
     /* Only handle the event of the discovered termini*/
-    if (!termini.contains(tid))
+    auto terminusIt = termini.find(tid);
+    if (terminusIt == termini.end())
     {
         return PLDM_SUCCESS;
     }
@@ -90,14 +91,17 @@ int EventManager::handlePlatformEvent(
             return rc;
         }
 
-        auto it = termini.find(tid);
-        if (it != termini.end())
+        auto& terminus = terminusIt->second;
+        if (!terminus)
         {
-            auto& terminus = it->second; // Reference for clarity
-            terminus->pollEvent = true;
-            terminus->pollEventId = poll_event.event_id;
-            terminus->pollDataTransferHandle = poll_event.data_transfer_handle;
+            lg2::error("Terminus ID {TID} is not in the managing list.", "TID",
+                       tid);
+            return PLDM_ERROR;
         }
+
+        terminus->pollEvent = true;
+        terminus->pollEventId = poll_event.event_id;
+        terminus->pollDataTransferHandle = poll_event.data_transfer_handle;
 
         return PLDM_SUCCESS;
     }
