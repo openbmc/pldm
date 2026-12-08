@@ -390,6 +390,42 @@ TEST_F(EventManagerTest, SetEventReceiverTest)
     EXPECT_EQ(1, terminus->numericSensors.size());
 }
 
+TEST_F(EventManagerTest, pldmMessagePollEventTest)
+{
+    std::vector<uint8_t> eventData{
+        0x1,                   // formatVersion
+        0x88, 0x77,            // eventId
+        0x44, 0x33, 0x22, 0x11 // dataTransferHandle
+    };
+
+    // The poll event of a terminus is recorded in the terminus
+    pldm_tid_t tid = 1;
+    termini[tid] = std::make_shared<pldm::platform_mc::Terminus>(
+        tid, 1 << PLDM_BASE | 1 << PLDM_PLATFORM, event);
+    auto rc = eventManager.handlePlatformEvent(
+        tid, 0x00, PLDM_MESSAGE_POLL_EVENT, eventData.data(), eventData.size());
+    EXPECT_EQ(PLDM_SUCCESS, rc);
+    EXPECT_EQ(true, termini[tid]->pollEvent);
+    EXPECT_EQ(0x7788, termini[tid]->pollEventId);
+    EXPECT_EQ(0x11223344, termini[tid]->pollDataTransferHandle);
+
+    // A terminus record without a terminus is rejected
+    pldm_tid_t emptyTid = 2;
+    termini[emptyTid] = nullptr;
+    rc = eventManager.handlePlatformEvent(
+        emptyTid, 0x00, PLDM_MESSAGE_POLL_EVENT, eventData.data(),
+        eventData.size());
+    EXPECT_EQ(PLDM_ERROR, rc);
+
+    // A poll event from a terminus that is not managed is ignored
+    pldm_tid_t unknownTid = 3;
+    rc = eventManager.handlePlatformEvent(
+        unknownTid, 0x00, PLDM_MESSAGE_POLL_EVENT, eventData.data(),
+        eventData.size());
+    EXPECT_EQ(PLDM_SUCCESS, rc);
+    EXPECT_FALSE(termini.contains(unknownTid));
+}
+
 TEST_F(EventManagerTest, updateAvailableState)
 {
     pldm_tid_t tid = 1;
