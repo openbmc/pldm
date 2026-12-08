@@ -1,0 +1,21 @@
+{
+  "comments": [
+    {
+      "unresolved": false,
+      "key": {
+        "uuid": "e2cae1c3_3c80c47a",
+        "filename": "/PATCHSET_LEVEL",
+        "patchSetId": 11
+      },
+      "lineNbr": 0,
+      "author": {
+        "id": 1003003
+      },
+      "writtenOn": "2026-12-08T06:57:00Z",
+      "side": 1,
+      "message": "Hi, thanks for the review. I rebased onto 98156 and removed the three std::clamp hunks, while retaining the 14-byte minimum validation, offset check, and direct propagation of processOemMetaEvent()’s result. These changes are included in patchset 11.",
+      "revId": "71276871fc079164e6f22dd84bf0e4ed8bde3664",
+      "serverId": "adbd0a64-1f21-4d83-b585-671fe73cb6e4"
+    }
+  ]
+}
