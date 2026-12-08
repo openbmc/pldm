@@ -31,10 +31,16 @@ DbusToPLDMEvent::DbusToPLDMEvent(
 void DbusToPLDMEvent::sendEventMsg(uint8_t eventType,
                                    const std::vector<uint8_t>& eventDataVec)
 {
+    // Called from D-Bus match callbacks, which must not throw: an exception
+    // escaping one terminates pldmd. Drop the event like any other send
+    // failure below.
     auto instanceIdResult = instanceIdDb.next(mctp_eid);
     if (!instanceIdResult)
     {
-        throw pldm::InstanceIdError(instanceIdResult.error());
+        error(
+            "Failed to allocate an instance ID for EID '{EID}' to send the platform event message, error - {ERROR}",
+            "EID", mctp_eid, "ERROR", instanceIdResult.error().msg());
+        return;
     }
     auto instanceId = instanceIdResult.value();
     std::vector<uint8_t> requestMsg(

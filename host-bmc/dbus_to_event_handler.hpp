@@ -8,6 +8,8 @@
 
 #include <map>
 
+class DbusToPLDMEventTest;
+
 namespace pldm
 {
 
@@ -29,6 +31,8 @@ namespace state_sensor
 class DbusToPLDMEvent
 {
   public:
+    friend class ::DbusToPLDMEventTest;
+
     DbusToPLDMEvent() = delete;
     DbusToPLDMEvent(const DbusToPLDMEvent&) = delete;
     DbusToPLDMEvent(DbusToPLDMEvent&&) = delete;
