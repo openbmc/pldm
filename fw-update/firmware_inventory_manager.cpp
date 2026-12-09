@@ -7,6 +7,8 @@
 #include <xyz/openbmc_project/Inventory/Item/Board/common.hpp>
 #include <xyz/openbmc_project/Software/Version/common.hpp>
 
+#include <cctype>
+
 using InventoryItemBoard =
     sdbusplus::common::xyz::openbmc_project::inventory::item::Board;
 using SoftwareVersion =
@@ -16,6 +18,70 @@ PHOSPHOR_LOG2_USING;
 
 namespace pldm::fw_update
 {
+
+namespace
+{
+
+constexpr auto mctpUsbDeviceInterface =
+    "xyz.openbmc_project.Configuration.MCTPUSBDevice";
+constexpr auto inventorySystemPath = "/xyz/openbmc_project/inventory/system";
+
+std::string sanitizeBoardName(std::string name)
+{
+    for (char& ch : name)
+    {
+        if (!std::isalnum(static_cast<unsigned char>(ch)) && ch != '_')
+        {
+            ch = '_';
+        }
+    }
+    return name;
+}
+
+std::optional<std::filesystem::path> getBoardPathFromMctpUsb(
+    const pldm::utils::DBusHandler& handler, const InventoryPath& path)
+{
+    std::string boardName;
+    try
+    {
+        auto boardVal = handler.getDbusPropertyVariant(path.c_str(), "Board",
+                                                       mctpUsbDeviceInterface);
+        const auto* board = std::get_if<std::string>(&boardVal);
+        if (!board || board->empty())
+        {
+            return std::nullopt;
+        }
+        boardName = sanitizeBoardName(*board);
+    }
+    catch (const std::exception&)
+    {
+        return std::nullopt;
+    }
+
+    try
+    {
+        auto boardPaths = handler.getSubTreePaths(
+            inventorySystemPath, 0, {InventoryItemBoard::interface});
+        for (const auto& candidate : boardPaths)
+        {
+            std::filesystem::path candidatePath(candidate);
+            if (candidatePath.filename() == boardName)
+            {
+                return candidatePath;
+            }
+        }
+    }
+    catch (const std::exception& e)
+    {
+        error(
+            "Failed to resolve board path for Board '{BOARD}' from '{PATH}': {ERROR}",
+            "BOARD", boardName, "PATH", path, "ERROR", e);
+    }
+
+    return std::nullopt;
+}
+
+} // namespace
 
 void FirmwareInventoryManager::createFirmwareEntry(
     const SoftwareIdentifier& softwareIdentifier,
@@ -82,6 +148,10 @@ std::optional<std::filesystem::path> getBoardPath(
     }
     catch (const sdbusplus::exception_t& e)
     {
+        if (auto boardPath = getBoardPathFromMctpUsb(handler, path))
+        {
+            return boardPath;
+        }
         error("Failed to get ancestors for path {PATH}: {ERROR}", "PATH", path,
               "ERROR", e);
         return std::nullopt;
@@ -89,6 +159,10 @@ std::optional<std::filesystem::path> getBoardPath(
 
     if (response.empty())
     {
+        if (auto boardPath = getBoardPathFromMctpUsb(handler, path))
+        {
+            return boardPath;
+        }
         error(
             "Failed to get unique board path for Inventory path {PATH}, found: {SIZE}",
             "PATH", path, "SIZE", response.size());
