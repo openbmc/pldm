@@ -255,6 +255,10 @@ if get_option('oem-meta').allowed()
     subdir('oem/meta')
 endif
 
+if get_option('oem-intel').allowed()
+    subdir('oem/intel')
+endif
+
 if get_option('libpldmresponder').allowed()
     subdir('libpldmresponder')
     deps += [libpldmresponder_dep]

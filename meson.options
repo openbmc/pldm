@@ -125,6 +125,14 @@ option(
     value: 'enabled',
 )
 
+## OEM INTEL Options
+option(
+    'oem-intel',
+    type: 'feature',
+    description: 'Enable INTEL OEM PLDM',
+    value: 'disabled',
+)
+
 # Firmware Update configuration parameters
 option(
     'fw-update-pkg-inotify',
