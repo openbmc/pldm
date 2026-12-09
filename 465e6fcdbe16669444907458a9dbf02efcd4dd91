@@ -16,6 +16,24 @@
       "message": "This patch doesnt take the response of ApplyComplete into account. I\u0027ve raised a similar patch at https://gerrit.openbmc.org/c/openbmc/pldm/+/96366. PTAL",
       "revId": "465e6fcdbe16669444907458a9dbf02efcd4dd91",
       "serverId": "adbd0a64-1f21-4d83-b585-671fe73cb6e4"
+    },
+    {
+      "unresolved": false,
+      "key": {
+        "uuid": "162d240a_a19ca0a3",
+        "filename": "/PATCHSET_LEVEL",
+        "patchSetId": 9
+      },
+      "lineNbr": 0,
+      "author": {
+        "id": 1002607
+      },
+      "writtenOn": "2026-12-09T10:12:07Z",
+      "side": 1,
+      "message": "Yes. It doesn\u0027t. I would expect that to be a separate patch on top of this (One change per patch), given that it is addressing a separate change from a different pldm command (applycomplete) - and I would assume it would have been built on top of this.\n\nI did not expect an improvement patch that will improve upon my patch would be made separately independent of my patch 3 months after my patch was pushed 🥲.",
+      "parentUuid": "b3a0f447_7aced2cc",
+      "revId": "465e6fcdbe16669444907458a9dbf02efcd4dd91",
+      "serverId": "adbd0a64-1f21-4d83-b585-671fe73cb6e4"
     }
   ]
 }
