@@ -56,6 +56,29 @@
       "message": "An open point - spec defines the estimatedTimeForSelfContainedActivation to be a uint16_t field with value representing the time in seconds. The absolute max of this can be ~18 hours and that is an extremely long period time to wait. This may also lead to denial of service for firmware updates (for 18 hours!) if estimatedTime is a huge value. Do you think we need to discuss an upper bound for this value despite spec providing a uint16_t timeout?",
       "revId": "715cea33b87fca34271a1baccbadbf291369f08b",
       "serverId": "adbd0a64-1f21-4d83-b585-671fe73cb6e4"
+    },
+    {
+      "unresolved": true,
+      "key": {
+        "uuid": "1764d615_42ac6893",
+        "filename": "fw-update/device_updater.cpp",
+        "patchSetId": 5
+      },
+      "lineNbr": 1351,
+      "author": {
+        "id": 1000274
+      },
+      "writtenOn": "2026-12-09T05:25:07Z",
+      "side": 1,
+      "message": "typedef this for readability - \nfalse -\u003e ActivationFailed\ntrue -\u003e ActivationSuccess",
+      "range": {
+        "startLine": 1351,
+        "startChar": 23,
+        "endLine": 1351,
+        "endChar": 28
+      },
+      "revId": "715cea33b87fca34271a1baccbadbf291369f08b",
+      "serverId": "adbd0a64-1f21-4d83-b585-671fe73cb6e4"
     }
   ]
 }
