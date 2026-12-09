@@ -6,6 +6,7 @@ test(
         'cups_ut',
         files(
             'cups_aggregator_test.cpp',
+            'metrics_test.cpp',
             'moving_average_test.cpp',
             'sensor_types_test.cpp',
             '../cups_aggregator.cpp',
