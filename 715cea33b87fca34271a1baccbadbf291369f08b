@@ -79,6 +79,29 @@
       },
       "revId": "715cea33b87fca34271a1baccbadbf291369f08b",
       "serverId": "adbd0a64-1f21-4d83-b585-671fe73cb6e4"
+    },
+    {
+      "unresolved": true,
+      "key": {
+        "uuid": "dd01e47c_d4715bdc",
+        "filename": "fw-update/update_manager.hpp",
+        "patchSetId": 5
+      },
+      "lineNbr": 131,
+      "author": {
+        "id": 1000274
+      },
+      "writtenOn": "2026-12-09T06:39:31Z",
+      "side": 1,
+      "message": "This will always lead to OnReset activation even if the package declared self contained activation intent. May be instead of hardcoding the onReset as requestedApplyTimes in inotify path, we can consider the per component package provided activation method as the user requested activation method?",
+      "range": {
+        "startLine": 130,
+        "startChar": 18,
+        "endLine": 131,
+        "endChar": 67
+      },
+      "revId": "715cea33b87fca34271a1baccbadbf291369f08b",
+      "serverId": "adbd0a64-1f21-4d83-b585-671fe73cb6e4"
     }
   ]
 }
