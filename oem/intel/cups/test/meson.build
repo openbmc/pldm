@@ -5,8 +5,10 @@ test(
     executable(
         'cups_ut',
         files(
+            'cups_aggregator_test.cpp',
             'moving_average_test.cpp',
             'sensor_types_test.cpp',
+            '../cups_aggregator.cpp',
         ),
         implicit_include_directories: false,
         include_directories: cups_test_inc,
