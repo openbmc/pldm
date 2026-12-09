@@ -5,6 +5,7 @@ test(
     executable(
         'cups_ut',
         files(
+            'moving_average_test.cpp',
             'sensor_types_test.cpp',
         ),
         implicit_include_directories: false,
