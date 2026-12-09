@@ -34,6 +34,24 @@
       "parentUuid": "b3a0f447_7aced2cc",
       "revId": "465e6fcdbe16669444907458a9dbf02efcd4dd91",
       "serverId": "adbd0a64-1f21-4d83-b585-671fe73cb6e4"
+    },
+    {
+      "unresolved": true,
+      "key": {
+        "uuid": "cc67fce2_a1293a28",
+        "filename": "/PATCHSET_LEVEL",
+        "patchSetId": 9
+      },
+      "lineNbr": 0,
+      "author": {
+        "id": 1002297
+      },
+      "writtenOn": "2026-12-09T13:39:10Z",
+      "side": 1,
+      "message": "I\u0027m fine with abandoning my patch but this patch can\u0027t go in in its current state. Sending self contained activation request when the fd says its not supported for an update should be avoided",
+      "parentUuid": "162d240a_a19ca0a3",
+      "revId": "465e6fcdbe16669444907458a9dbf02efcd4dd91",
+      "serverId": "adbd0a64-1f21-4d83-b585-671fe73cb6e4"
     }
   ]
 }
