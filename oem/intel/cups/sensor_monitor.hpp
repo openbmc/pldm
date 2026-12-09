@@ -7,6 +7,8 @@
 
 #include <libpldm/pldm.h>
 
+#include <sdbusplus/bus/match.hpp>
+
 #include <array>
 #include <cstdint>
 #include <memory>
@@ -49,6 +51,14 @@ class SensorPairMonitor
                             uint16_t sensorId, const std::string& sensorName,
                             double value);
 
+    /** @brief InterfacesAdded handler waiting for the chassis */
+    void chassisAdded(sdbusplus::message_t& msg);
+
+    /** @brief Creates the CUPS sensors once the chassis is found.
+     *  @return true if the sensors exist
+     */
+    bool createSensors();
+
     CupsAggregator aggregator;
 
     /** @brief Latest windowed average cached per domain for dynamic CUPS Index
@@ -57,6 +67,10 @@ class SensorPairMonitor
 
     std::array<std::unique_ptr<CupsMetricSensor>, domainCount> domainSensors{};
     std::unique_ptr<CupsMetricSensor> cupsIndexSensor;
+
+    /** @brief Inventory item the CUPS sensors associate to */
+    std::optional<std::string> chassisPath;
+    sdbusplus::bus::match_t chassisAddedMatch;
 };
 
 } // namespace pldm::oem_intel

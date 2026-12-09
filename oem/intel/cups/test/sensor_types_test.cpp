@@ -42,8 +42,8 @@ TEST(SensorTypes, FindMetricIgnoresOtherSensors)
 TEST(SensorTypes, Configuration)
 {
     EXPECT_EQ(configuration::averagingPeriod, std::chrono::seconds{3});
-    EXPECT_EQ(configuration::chassisPath,
-              "/xyz/openbmc_project/inventory/system/board/JC_Baseboard");
+    EXPECT_EQ(configuration::chassisInterface,
+              "xyz.openbmc_project.Inventory.Item.System");
 }
 
 TEST(SensorTypes, StripTerminusPrefixRemovesPrefix)

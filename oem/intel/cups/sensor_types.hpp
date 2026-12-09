@@ -15,10 +15,9 @@ namespace configuration
 /** @brief Window over which the Average sensors are computed. */
 inline constexpr std::chrono::seconds averagingPeriod{3};
 
-/** @brief Inventory path the aggregated utilization sensors associate to
- */
-inline constexpr std::string_view chassisPath =
-    "/xyz/openbmc_project/inventory/system/board/JC_Baseboard";
+/** @brief Interface of the inventory item the sensors associate to */
+inline constexpr std::string_view chassisInterface =
+    "xyz.openbmc_project.Inventory.Item.System";
 
 } // namespace configuration
 
