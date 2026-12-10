@@ -1,0 +1,55 @@
+{
+  "comments": [
+    {
+      "unresolved": true,
+      "key": {
+        "uuid": "09288982_1976cd27",
+        "filename": "fw-update/inventory_manager.cpp",
+        "patchSetId": 9
+      },
+      "lineNbr": 19,
+      "author": {
+        "id": 1000056
+      },
+      "writtenOn": "2026-12-10T06:48:57Z",
+      "side": 1,
+      "message": "Where is this count coming from? Is this per the spec (1 try + 2 retries), or something else?",
+      "revId": "767a3867342a2fa8052f125e9430303a62d1187b",
+      "serverId": "adbd0a64-1f21-4d83-b585-671fe73cb6e4"
+    },
+    {
+      "unresolved": true,
+      "key": {
+        "uuid": "9bdec4f4_1bc78959",
+        "filename": "fw-update/inventory_manager.cpp",
+        "patchSetId": 9
+      },
+      "lineNbr": 27,
+      "author": {
+        "id": 1000056
+      },
+      "writtenOn": "2026-12-10T06:48:57Z",
+      "side": 1,
+      "message": "Do you need all the debug statements?",
+      "revId": "767a3867342a2fa8052f125e9430303a62d1187b",
+      "serverId": "adbd0a64-1f21-4d83-b585-671fe73cb6e4"
+    },
+    {
+      "unresolved": true,
+      "key": {
+        "uuid": "47b0b93c_4199c5d1",
+        "filename": "fw-update/inventory_manager.cpp",
+        "patchSetId": 9
+      },
+      "lineNbr": 199,
+      "author": {
+        "id": 1000056
+      },
+      "writtenOn": "2026-12-10T06:48:57Z",
+      "side": 1,
+      "message": "I think retries should be moved a separate commit - the ones not related to refreshFWParams",
+      "revId": "767a3867342a2fa8052f125e9430303a62d1187b",
+      "serverId": "adbd0a64-1f21-4d83-b585-671fe73cb6e4"
+    }
+  ]
+}
