@@ -1,0 +1,21 @@
+{
+  "comments": [
+    {
+      "unresolved": true,
+      "key": {
+        "uuid": "b10f06f7_3ba6b963",
+        "filename": "fw-update/test/meson.build",
+        "patchSetId": 2
+      },
+      "lineNbr": 40,
+      "author": {
+        "id": 1000056
+      },
+      "writtenOn": "2026-12-10T07:38:05Z",
+      "side": 1,
+      "message": "Why not friend class?",
+      "revId": "a282afe2cfee2d191274eb4584c9af9a57b74f74",
+      "serverId": "adbd0a64-1f21-4d83-b585-671fe73cb6e4"
+    }
+  ]
+}
