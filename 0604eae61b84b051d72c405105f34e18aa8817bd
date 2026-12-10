@@ -1,0 +1,27 @@
+{
+  "comments": [
+    {
+      "unresolved": true,
+      "key": {
+        "uuid": "914a4697_5563a3f9",
+        "filename": "platform-mc/terminus_manager.cpp",
+        "patchSetId": 2
+      },
+      "lineNbr": 382,
+      "author": {
+        "id": 1002607
+      },
+      "writtenOn": "2026-12-10T09:29:53Z",
+      "side": 1,
+      "message": "nit: suggest `auto terminus \u003d ...`\n\nhelps future patches if there are changes to either the name or type for \u003cTerminus\u003e",
+      "range": {
+        "startLine": 378,
+        "startChar": 4,
+        "endLine": 382,
+        "endChar": 32
+      },
+      "revId": "0604eae61b84b051d72c405105f34e18aa8817bd",
+      "serverId": "adbd0a64-1f21-4d83-b585-671fe73cb6e4"
+    }
+  ]
+}
