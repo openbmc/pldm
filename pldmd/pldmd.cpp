@@ -69,6 +69,10 @@ PHOSPHOR_LOG2_USING;
 #include "oem/nvidia/oem_nvidia.hpp"
 #endif
 
+#ifdef OEM_INTEL
+#include "oem/intel/oem_intel.hpp"
+#endif
+
 constexpr const char* PLDMService = "xyz.openbmc_project.PLDM";
 
 using namespace pldm;
@@ -317,6 +321,10 @@ int main(int argc, char** argv)
 #ifdef OEM_NVIDIA
     pldm::oem_nvidia::OemNVIDIA oemNVIDIA(platformHandler.get(),
                                           platformManager.get());
+#endif
+
+#ifdef OEM_INTEL
+    pldm::oem_intel::OemINTEL oemINTEL(platformManager.get());
 #endif
 
 #ifdef OEM_IBM
