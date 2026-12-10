@@ -16,6 +16,23 @@
       "message": "Supporting this as @meghanav@ami.com has been actively contributing to `pldm`.",
       "revId": "6c3b974e07efd86db353c911c85bffaa21da100d",
       "serverId": "adbd0a64-1f21-4d83-b585-671fe73cb6e4"
+    },
+    {
+      "unresolved": false,
+      "key": {
+        "uuid": "6672f622_90095a4f",
+        "filename": "/PATCHSET_LEVEL",
+        "patchSetId": 1
+      },
+      "lineNbr": 0,
+      "author": {
+        "id": 1000206
+      },
+      "writtenOn": "2026-12-10T14:36:18Z",
+      "side": 1,
+      "message": "Thanks for help.",
+      "revId": "6c3b974e07efd86db353c911c85bffaa21da100d",
+      "serverId": "adbd0a64-1f21-4d83-b585-671fe73cb6e4"
     }
   ]
 }
