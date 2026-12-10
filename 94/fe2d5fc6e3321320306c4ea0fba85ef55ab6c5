@@ -1,0 +1,9 @@
+Code-Review+2: Deepak Kodihalli <deepak.kodihalli.83@gmail.com>
+Code-Review+1: Meghana Vangapandu <meghanav@ami.com>
+Verified+1: OpenBMC CI <openbmcbump-ci@yahoo.com>
+Submitted-by: Deepak Kodihalli <deepak.kodihalli.83@gmail.com>
+Submitted-at: Thu, 10 Dec 2026 03:38:36 +0000
+Reviewed-on: https://gerrit.openbmc.org/c/openbmc/pldm/+/94460
+Comments-Total: 9
+Project: openbmc/pldm
+Branch: refs/heads/master
