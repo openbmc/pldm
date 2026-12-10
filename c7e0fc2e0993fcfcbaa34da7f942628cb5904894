@@ -24,6 +24,30 @@
       "serverId": "adbd0a64-1f21-4d83-b585-671fe73cb6e4"
     },
     {
+      "unresolved": false,
+      "key": {
+        "uuid": "49259721_c51ff0e5",
+        "filename": "platform-mc/event_manager.cpp",
+        "patchSetId": 1
+      },
+      "lineNbr": 95,
+      "author": {
+        "id": 1002395
+      },
+      "writtenOn": "2026-12-10T09:19:02Z",
+      "side": 1,
+      "message": "Done",
+      "parentUuid": "f2a6bfd5_d17d277c",
+      "range": {
+        "startLine": 95,
+        "startChar": 8,
+        "endLine": 95,
+        "endChar": 22
+      },
+      "revId": "c7e0fc2e0993fcfcbaa34da7f942628cb5904894",
+      "serverId": "adbd0a64-1f21-4d83-b585-671fe73cb6e4"
+    },
+    {
       "unresolved": true,
       "key": {
         "uuid": "c1899174_36fcb7c6",
@@ -47,6 +71,30 @@
       "serverId": "adbd0a64-1f21-4d83-b585-671fe73cb6e4"
     },
     {
+      "unresolved": false,
+      "key": {
+        "uuid": "78a186ac_16140ca1",
+        "filename": "platform-mc/event_manager.cpp",
+        "patchSetId": 1
+      },
+      "lineNbr": 98,
+      "author": {
+        "id": 1002395
+      },
+      "writtenOn": "2026-12-10T09:19:02Z",
+      "side": 1,
+      "message": "Kept the existing message. The sensor and CPER event handlers in this file log the same text for the same case.",
+      "parentUuid": "c1899174_36fcb7c6",
+      "range": {
+        "startLine": 97,
+        "startChar": 12,
+        "endLine": 98,
+        "endChar": 28
+      },
+      "revId": "c7e0fc2e0993fcfcbaa34da7f942628cb5904894",
+      "serverId": "adbd0a64-1f21-4d83-b585-671fe73cb6e4"
+    },
+    {
       "unresolved": true,
       "key": {
         "uuid": "32db4900_8cfc3a08",
@@ -60,6 +108,30 @@
       "writtenOn": "2026-12-09T06:55:35Z",
       "side": 1,
       "message": "nit:\nDo we need to consider case where TID that isn\u0027t in `termini`?",
+      "range": {
+        "startLine": 393,
+        "startChar": 0,
+        "endLine": 393,
+        "endChar": 50
+      },
+      "revId": "c7e0fc2e0993fcfcbaa34da7f942628cb5904894",
+      "serverId": "adbd0a64-1f21-4d83-b585-671fe73cb6e4"
+    },
+    {
+      "unresolved": false,
+      "key": {
+        "uuid": "58b4e834_99318201",
+        "filename": "platform-mc/test/event_manager_test.cpp",
+        "patchSetId": 1
+      },
+      "lineNbr": 393,
+      "author": {
+        "id": 1002395
+      },
+      "writtenOn": "2026-12-10T09:19:02Z",
+      "side": 1,
+      "message": "Done",
+      "parentUuid": "32db4900_8cfc3a08",
       "range": {
         "startLine": 393,
         "startChar": 0,
