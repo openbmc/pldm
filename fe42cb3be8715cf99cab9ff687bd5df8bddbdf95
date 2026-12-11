@@ -1,0 +1,21 @@
+{
+  "comments": [
+    {
+      "unresolved": false,
+      "key": {
+        "uuid": "20001b81_d85b4a29",
+        "filename": "fw-update/test/package_parser_test.cpp",
+        "patchSetId": 5
+      },
+      "lineNbr": 84,
+      "author": {
+        "id": 1001712
+      },
+      "writtenOn": "2026-12-11T15:30:27Z",
+      "side": 1,
+      "message": "added some notes in the commit message to hopefully make it easier to review the changes in the middle here.\n\nPlease let me know if there is anything i can further do or if the buffer here needs additional commenting / restructuring before this change.",
+      "revId": "fe42cb3be8715cf99cab9ff687bd5df8bddbdf95",
+      "serverId": "adbd0a64-1f21-4d83-b585-671fe73cb6e4"
+    }
+  ]
+}
