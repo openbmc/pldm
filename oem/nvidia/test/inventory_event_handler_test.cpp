@@ -2,6 +2,7 @@
 
 #include <libpldm/base.h>
 
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -15,6 +16,22 @@ namespace
 
 constexpr pldm_tid_t testTid = 1;
 constexpr std::string_view document = R"({"Processor":[]})";
+constexpr std::string_view processorDocument =
+    R"({"Processor":[{"CoreCount":4,"Id":"0x1f"}]})";
+
+struct PublishedProcessor
+{
+    pldm_tid_t tid;
+    ProcessorInventory inventory;
+};
+
+InventoryEventHandler makeHandler(std::optional<PublishedProcessor>& published)
+{
+    return InventoryEventHandler(
+        [&published](pldm_tid_t tid, const ProcessorInventory& inventory) {
+            published = PublishedProcessor{tid, inventory};
+        });
+}
 
 std::vector<uint8_t> makeEvent(std::string_view payload, uint16_t declaredSize)
 {
@@ -104,18 +121,47 @@ TEST(ParseInventoryEventPayload, RejectsNullEventData)
 
 TEST(HandleInventoryEvent, RejectsMalformedEvent)
 {
-    InventoryEventHandler handler;
+    std::optional<PublishedProcessor> published;
+    auto handler = makeHandler(published);
     std::vector<uint8_t> event{0x01, 0x00};
 
     EXPECT_EQ(PLDM_ERROR_INVALID_DATA,
               handler.handleEvent(testTid, event.data(), event.size()));
+    EXPECT_FALSE(published.has_value());
 }
 
 TEST(HandleInventoryEvent, AcceptsWellFormedEvent)
 {
-    InventoryEventHandler handler;
+    std::optional<PublishedProcessor> published;
+    auto handler = makeHandler(published);
     auto event = makeEvent(document);
 
     EXPECT_EQ(PLDM_SUCCESS,
               handler.handleEvent(testTid, event.data(), event.size()));
+    EXPECT_FALSE(published.has_value());
+}
+
+TEST(HandleInventoryEvent, RejectsDocumentWhichIsNotJson)
+{
+    std::optional<PublishedProcessor> published;
+    auto handler = makeHandler(published);
+    auto event = makeEvent("{\"Processor\":");
+
+    EXPECT_EQ(PLDM_ERROR_INVALID_DATA,
+              handler.handleEvent(testTid, event.data(), event.size()));
+    EXPECT_FALSE(published.has_value());
+}
+
+TEST(HandleInventoryEvent, PublishesProcessorOfTerminus)
+{
+    std::optional<PublishedProcessor> published;
+    auto handler = makeHandler(published);
+    auto event = makeEvent(processorDocument);
+
+    EXPECT_EQ(PLDM_SUCCESS,
+              handler.handleEvent(testTid, event.data(), event.size()));
+    ASSERT_TRUE(published.has_value());
+    EXPECT_EQ(testTid, published->tid);
+    EXPECT_EQ(4, published->inventory.coreCount);
+    EXPECT_EQ(0x1fU, published->inventory.id);
 }

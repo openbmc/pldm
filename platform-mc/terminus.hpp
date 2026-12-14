@@ -251,6 +251,14 @@ class Terminus
      */
     std::shared_ptr<StateSets> getEntityStateSets(const EntityKey& key);
 
+    /** @brief Find the entities of an entity type which have a D-Bus object
+     *
+     *  @param[in] entityType - PLDM entity type
+     *  @return the entities, empty when no entity of the type has a D-Bus
+     *          object
+     */
+    std::vector<std::shared_ptr<Entity>> findEntities(EntityType entityType);
+
     /** @brief Get the State Effecter object by effecter ID
      *
      *  @param[in] id - effecter ID

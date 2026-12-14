@@ -274,6 +274,26 @@ class Manager : public pldm::MctpDiscoveryHandlerIntf
         return it->second->findStateEffecters(stateSetId);
     }
 
+    /** @brief Find the entities of an entity type of a terminus which have
+     *         a D-Bus object
+     *
+     *  @param[in] tid - Terminus ID
+     *  @param[in] entityType - PLDM entity type
+     *  @return the entities, empty when the terminus is not discovered or no
+     *          entity of the type has a D-Bus object
+     */
+    std::vector<std::shared_ptr<Entity>> findEntities(pldm_tid_t tid,
+                                                      EntityType entityType)
+    {
+        auto it = termini.find(tid);
+        if (it == termini.end() || !it->second)
+        {
+            return {};
+        }
+
+        return it->second->findEntities(entityType);
+    }
+
     /** @brief Get the D-Bus object path of an entity of a terminus
      *
      *  @param[in] tid - Terminus ID

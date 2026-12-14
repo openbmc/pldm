@@ -1,8 +1,16 @@
 test_src = declare_dependency(
-    sources: ['../inventory_event_handler.cpp', '../inventory_request.cpp'],
+    sources: [
+        '../inventory_event_handler.cpp',
+        '../inventory_request.cpp',
+        '../processor_inventory.cpp',
+    ],
 )
 
-tests = ['inventory_event_handler_test', 'inventory_request_test']
+tests = [
+    'inventory_event_handler_test',
+    'inventory_request_test',
+    'processor_inventory_test',
+]
 
 foreach t : tests
     test(
@@ -14,6 +22,8 @@ foreach t : tests
             dependencies: [
                 gtest,
                 libpldm_dep,
+                nlohmann_json_dep,
+                phosphor_dbus_interfaces,
                 phosphor_logging_dep,
                 sdbusplus,
                 test_src,

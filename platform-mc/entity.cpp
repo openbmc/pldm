@@ -36,6 +36,16 @@ bool Entity::addContainer(const std::string& containerPath)
     return true;
 }
 
+pldm::dbus_api::PldmFruDecorators& Entity::getDecorators()
+{
+    if (!decorators)
+    {
+        decorators = std::make_unique<pldm::dbus_api::PldmFruDecorators>(
+            pldm::utils::DBusHandler::getBus(), path);
+    }
+    return *decorators;
+}
+
 std::optional<ContainerAssociation> Entity::getContainer() const
 {
     if (!containerAssociationsIntf)
