@@ -293,6 +293,26 @@ class Manager : public pldm::MctpDiscoveryHandlerIntf
         return it->second->getEntityInventoryPath(key);
     }
 
+    /** @brief Get the auxiliary names of an effecter of a terminus
+     *
+     *  @param[in] tid - Terminus ID
+     *  @param[in] effecterId - effecter ID
+     *  @return effecter auxiliary names, nullptr when the terminus is not
+     *          discovered or has no Effecter Auxiliary Names PDR for the
+     *          effecter
+     */
+    std::shared_ptr<EffecterAuxiliaryNames> getEffecterAuxiliaryNames(
+        pldm_tid_t tid, EffecterID effecterId)
+    {
+        auto it = termini.find(tid);
+        if (it == termini.end() || !it->second)
+        {
+            return nullptr;
+        }
+
+        return it->second->getEffecterAuxiliaryNames(effecterId);
+    }
+
     /** @brief Whether a terminus is available for PLDM requests
      *
      *  @param[in] tid - Terminus ID
