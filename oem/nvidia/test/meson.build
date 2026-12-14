@@ -1,6 +1,8 @@
-test_src = declare_dependency(sources: ['../inventory_event_handler.cpp'])
+test_src = declare_dependency(
+    sources: ['../inventory_event_handler.cpp', '../inventory_request.cpp'],
+)
 
-tests = ['inventory_event_handler_test']
+tests = ['inventory_event_handler_test', 'inventory_request_test']
 
 foreach t : tests
     test(
@@ -13,6 +15,7 @@ foreach t : tests
                 gtest,
                 libpldm_dep,
                 phosphor_logging_dep,
+                sdbusplus,
                 test_src,
             ],
         ),

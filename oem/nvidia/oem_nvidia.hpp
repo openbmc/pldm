@@ -2,7 +2,10 @@
 
 #include "libpldmresponder/platform.hpp"
 #include "oem/nvidia/inventory_event_handler.hpp"
+#include "oem/nvidia/inventory_request.hpp"
 #include "platform-mc/manager.hpp"
+
+#include <phosphor-logging/lg2.hpp>
 
 namespace pldm
 {
@@ -90,10 +93,64 @@ class OemNVIDIA
                 return inventoryEventHandler.handleEvent(tid, eventData,
                                                          eventDataSize);
             }});
+
+        platformManager->registerOEMPollMethod(
+            [this, platformManager](pldm_tid_t tid) {
+                return requestInventory(platformManager, tid);
+            });
+    }
+
+    /** @brief Ask a terminus to send its inventory event
+     *
+     *  Sets the state effecter which the terminus names with
+     *  inventoryEffecterPrefix to inventoryRequestState, when the
+     *  inventory of the terminus is due according to inventoryRequestSchedule.
+     *
+     *  @param[in] platformManager - Platform Manager
+     *  @param[in] tid - Terminus ID
+     *
+     *  @return coroutine return_value - PLDM completion code
+     */
+    exec::task<int> requestInventory(platform_mc::Manager* platformManager,
+                                     pldm_tid_t tid)
+    {
+        if (!inventoryRequestSchedule.isDue(
+                tid, InventoryRequestSchedule::Clock::now()))
+        {
+            co_return PLDM_SUCCESS;
+        }
+
+        for (const auto& stateEffecter :
+             platformManager->findStateEffecters(tid, inventoryRequestStateSet))
+        {
+            auto names = platformManager->getEffecterAuxiliaryNames(
+                tid, stateEffecter.effecter->getEffecterId());
+            if (!names ||
+                !isInventoryEffecter(std::get<2>(*names), stateEffecter.offset))
+            {
+                continue;
+            }
+
+            int rc = co_await platformManager->setStateEffecterState(
+                stateEffecter, inventoryRequestState);
+            if (rc != PLDM_SUCCESS)
+            {
+                lg2::error(
+                    "Failed to request inventory from terminus {TID}, effecter {EFFECTERID}, response code {RC}",
+                    "TID", tid, "EFFECTERID",
+                    stateEffecter.effecter->getEffecterId(), "RC", rc);
+            }
+            co_return rc;
+        }
+
+        co_return PLDM_SUCCESS;
     }
 
     /** @brief Handles inventory events */
     InventoryEventHandler inventoryEventHandler;
+
+    /** @brief Decides when the inventory of each terminus is requested */
+    InventoryRequestSchedule inventoryRequestSchedule;
 };
 
 } // namespace oem_nvidia
