@@ -95,6 +95,25 @@ class Entity
         return stateSets;
     }
 
+    /** @brief Get the Inventory.Item.<Type> interface of the entity
+     *
+     *  @tparam ItemServer - the sdbusplus server type of the interface
+     *  @return the interface, nullptr when the entity type has another
+     *          Inventory.Item.<Type> interface
+     */
+    template <typename ItemServer>
+    ItemServer* getTypeItem() const
+    {
+        return dynamic_cast<ItemServer*>(typeItemIntf.get());
+    }
+
+    /** @brief Get the decorator interfaces of the entity D-Bus object
+     *
+     *  Each decorator interface is added to the object when its first
+     *  property is set.
+     */
+    pldm::dbus_api::PldmFruDecorators& getDecorators();
+
   private:
     /** @brief The entity identification fields of the PDR */
     EntityKey key;
@@ -117,6 +136,9 @@ class Entity
 
     /** @brief The state set interfaces of the entity */
     std::shared_ptr<StateSets> stateSets;
+
+    /** @brief The decorator interfaces of the entity */
+    std::unique_ptr<pldm::dbus_api::PldmFruDecorators> decorators;
 };
 
 } // namespace platform_mc

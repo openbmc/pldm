@@ -1,11 +1,15 @@
 #pragma once
 
+#include "oem/nvidia/processor_inventory.hpp"
+
 #include <libpldm/base.h>
 
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <optional>
 #include <string_view>
+#include <utility>
 
 namespace pldm
 {
@@ -42,8 +46,23 @@ std::optional<int32_t> processorModuleIndex(std::string_view terminusName);
 class InventoryEventHandler
 {
   public:
-    /** @brief Check the header of one inventory event and the processor
-     *         module it came from
+    /** @brief Publishes the processor fields of a terminus */
+    using ProcessorPublisher =
+        std::function<void(pldm_tid_t, const ProcessorInventory&)>;
+
+    InventoryEventHandler() = delete;
+
+    /** @brief Constructor
+     *
+     *  @param[in] publishProcessor - publishes the processor fields which an
+     *                                inventory event of a terminus carries
+     */
+    explicit InventoryEventHandler(ProcessorPublisher publishProcessor) :
+        publishProcessor(std::move(publishProcessor))
+    {}
+
+    /** @brief Decode one inventory event of a processor module and publish
+     *         the processor it reports
      *
      *  @param[in] tid - TID the event came from
      *  @param[in] terminusName - name of the terminus, empty when unknown
@@ -54,6 +73,9 @@ class InventoryEventHandler
      */
     int handleEvent(pldm_tid_t tid, std::string_view terminusName,
                     const uint8_t* eventData, size_t eventDataSize);
+
+  private:
+    ProcessorPublisher publishProcessor;
 };
 
 } // namespace oem_nvidia

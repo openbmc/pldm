@@ -97,9 +97,26 @@ int InventoryEventHandler::handleEvent(
         return PLDM_ERROR_INVALID_DATA;
     }
 
-    lg2::info(
-        "Received {SIZE} bytes of inventory from terminus {TID} for processor module {MODULE}",
-        "SIZE", payload->size(), "TID", tid, "MODULE", *moduleIndex);
+    std::optional<nlohmann::json> document = parseInventoryDocument(*payload);
+    if (!document)
+    {
+        lg2::error(
+            "Inventory event from terminus {TID} for processor module {MODULE} is not a JSON object",
+            "TID", tid, "MODULE", *moduleIndex);
+        return PLDM_ERROR_INVALID_DATA;
+    }
+
+    std::optional<ProcessorInventory> processor =
+        decodeProcessorInventory(*document);
+    if (!processor)
+    {
+        lg2::error(
+            "Inventory event from terminus {TID} for processor module {MODULE} has no processor",
+            "TID", tid, "MODULE", *moduleIndex);
+        return PLDM_SUCCESS;
+    }
+
+    publishProcessor(tid, *processor);
 
     return PLDM_SUCCESS;
 }

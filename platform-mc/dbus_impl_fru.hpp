@@ -181,6 +181,15 @@ class PldmFruDecorators
         }
     }
 
+    /** @brief Set value of sku in Decorator.Asset */
+    void sku(std::string value)
+    {
+        if (auto* intf = ensure(assetIntf, "Decorator.Asset"))
+        {
+            intf->sku(std::move(value));
+        }
+    }
+
     /** @brief Set value of assetTag in Decorator.AssetTag */
     void assetTag(std::string value)
     {

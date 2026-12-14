@@ -657,6 +657,20 @@ std::shared_ptr<Entity> Terminus::getEntity(const EntityKey& key)
     return nullptr;
 }
 
+std::vector<std::shared_ptr<Entity>> Terminus::findEntities(
+    EntityType entityType)
+{
+    std::vector<std::shared_ptr<Entity>> found{};
+    for (const auto& entity : entities)
+    {
+        if (entity && entity->getKey().type == entityType)
+        {
+            found.emplace_back(entity);
+        }
+    }
+    return found;
+}
+
 std::string Terminus::getEntityInventoryPath(const EntityKey& key)
 {
     auto entity = getEntity(key);

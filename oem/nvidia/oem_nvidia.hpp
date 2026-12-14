@@ -3,7 +3,10 @@
 #include "libpldmresponder/platform.hpp"
 #include "oem/nvidia/inventory_event_handler.hpp"
 #include "oem/nvidia/inventory_request.hpp"
+#include "oem/nvidia/processor_inventory.hpp"
 #include "platform-mc/manager.hpp"
+
+#include <libpldm/entity.h>
 
 #include <phosphor-logging/lg2.hpp>
 
@@ -35,7 +38,12 @@ class OemNVIDIA
      * @param[in] platformManager - Platform Manager
      */
     explicit OemNVIDIA(responder::platform::Handler* platformHandler,
-                       platform_mc::Manager* platformManager)
+                       platform_mc::Manager* platformManager) :
+        inventoryEventHandler(
+            [platformManager](pldm_tid_t tid,
+                              const ProcessorInventory& inventory) {
+                publishProcessor(platformManager, tid, inventory);
+            })
     {
         createOemEventHandler(platformHandler, platformManager);
     }
@@ -106,6 +114,42 @@ class OemNVIDIA
             [this, platformManager](pldm_tid_t tid) {
                 return requestInventory(platformManager, tid);
             });
+    }
+
+    /** @brief Set the processor fields of an inventory event on the D-Bus
+     *         object of the processor of the terminus
+     *
+     *  The terminus publishes the object for its Processor entity, so the
+     *  fields are added to that object and no object is created.
+     *
+     *  @param[in] platformManager - Platform Manager
+     *  @param[in] tid - Terminus ID
+     *  @param[in] inventory - the processor fields
+     */
+    static void publishProcessor(platform_mc::Manager* platformManager,
+                                 pldm_tid_t tid,
+                                 const ProcessorInventory& inventory)
+    {
+        auto entities = platformManager->findEntities(tid, PLDM_ENTITY_PROC);
+        if (entities.size() != 1)
+        {
+            lg2::error(
+                "Terminus {TID} has {COUNT} processor objects, expected 1, skip its processor inventory",
+                "TID", tid, "COUNT", entities.size());
+            return;
+        }
+
+        auto& entity = *entities.front();
+        auto* cpu = entity.getTypeItem<pldm::dbus_api::CpuServer>();
+        if (!cpu)
+        {
+            lg2::error(
+                "Processor object {PATH} of terminus {TID} has no Inventory.Item.Cpu interface",
+                "PATH", entity.getPath(), "TID", tid);
+            return;
+        }
+
+        publishProcessorInventory(inventory, *cpu, entity.getDecorators());
     }
 
     /** @brief Ask a terminus to send its inventory event
