@@ -1,0 +1,22 @@
+{
+  "comments": [
+    {
+      "unresolved": true,
+      "key": {
+        "uuid": "b171c60f_23766bb7",
+        "filename": "pldmtool/pldm_platform_cmd.cpp",
+        "patchSetId": 9
+      },
+      "lineNbr": 2297,
+      "author": {
+        "id": 1003057
+      },
+      "writtenOn": "2026-12-14T10:15:38Z",
+      "side": 1,
+      "message": "Switched the new command\u0027s diagnostics to std::format in PS9. The output is unchanged. Leaving this open for Deepak\u0027s view on whether std::format should be the convention for new pldmtool commands.",
+      "parentUuid": "fc86c3db_d2cc1f50",
+      "revId": "1ebad7bcd3347e2904ccc72e49d9e25a2550535f",
+      "serverId": "adbd0a64-1f21-4d83-b585-671fe73cb6e4"
+    }
+  ]
+}
