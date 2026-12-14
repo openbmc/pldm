@@ -10,6 +10,7 @@
 #include <cstddef>
 #include <cstdlib>
 #include <memory>
+#include <optional>
 #include <ranges>
 
 namespace pldm
@@ -269,6 +270,21 @@ void Terminus::parseTerminusPDRs()
                     continue;
                 }
                 stateEffecterPdrs.emplace_back(std::move(parsedPdr));
+                break;
+            }
+            case PLDM_EFFECTER_AUXILIARY_NAMES_PDR:
+            {
+                auto effecterAuxNames = parseEffecterAuxiliaryNamesPDR(pdr);
+                if (!effecterAuxNames)
+                {
+                    lg2::error(
+                        "Failed to parse PDR with type {TYPE} handle {HANDLE}",
+                        "TYPE", pdrHdr->type, "HANDLE",
+                        static_cast<uint32_t>(pdrHdr->record_handle));
+                    continue;
+                }
+                effecterAuxiliaryNamesTbl.emplace_back(
+                    std::move(effecterAuxNames));
                 break;
             }
             case PLDM_ENTITY_AUXILIARY_NAMES_PDR:
@@ -782,22 +798,48 @@ std::shared_ptr<SensorAuxiliaryNames> Terminus::getSensorAuxiliaryNames(
     return nullptr;
 };
 
-std::shared_ptr<SensorAuxiliaryNames> Terminus::parseSensorAuxiliaryNamesPDR(
-    const std::vector<uint8_t>& pdrData)
+std::shared_ptr<EffecterAuxiliaryNames> Terminus::getEffecterAuxiliaryNames(
+    EffecterID id)
+{
+    auto it = std::find_if(
+        effecterAuxiliaryNamesTbl.begin(), effecterAuxiliaryNamesTbl.end(),
+        [id](const std::shared_ptr<EffecterAuxiliaryNames>&
+                 effecterAuxiliaryNames) {
+            return std::get<0>(*effecterAuxiliaryNames) == id;
+        });
+
+    if (it != effecterAuxiliaryNamesTbl.end())
+    {
+        return *it;
+    }
+    return nullptr;
+}
+
+namespace
+{
+
+/** @brief Decode the names of the sensors or effecters of an Auxiliary Names
+ *         PDR
+ *
+ *  @param[in] names - the first nameStringCount field of the PDR
+ *  @param[in] count - the sensorCount or effecterCount field of the PDR
+ *  @return the names of each sensor or effecter, std::nullopt when a name is
+ *          too long
+ */
+std::optional<std::vector<AuxiliaryNames>> parseAuxiliaryNames(
+    const uint8_t* names, uint8_t count)
 {
     constexpr uint8_t nullTerminator = 0;
-    auto pdr = reinterpret_cast<const struct pldm_sensor_auxiliary_names_pdr*>(
-        pdrData.data());
-    const uint8_t* ptr = pdr->names;
-    std::vector<AuxiliaryNames> sensorAuxNames{};
+    const uint8_t* ptr = names;
+    std::vector<AuxiliaryNames> auxNames{};
     char16_t alignedBuffer[PLDM_STR_UTF_16_MAX_LEN];
-    for ([[maybe_unused]] const auto& sensor :
-         std::views::iota(0, static_cast<int>(pdr->sensor_count)))
+    for ([[maybe_unused]] const auto& index :
+         std::views::iota(0, static_cast<int>(count)))
     {
         const uint8_t nameStringCount = static_cast<uint8_t>(*ptr);
         ptr += sizeof(uint8_t);
         AuxiliaryNames nameStrings{};
-        for ([[maybe_unused]] const auto& count :
+        for ([[maybe_unused]] const auto& nameIndex :
              std::views::iota(0, static_cast<int>(nameStringCount)))
         {
             std::string_view nameLanguageTag(
@@ -815,8 +857,8 @@ std::shared_ptr<SensorAuxiliaryNames> Terminus::parseSensorAuxiliaryNamesPDR(
             std::fill(std::begin(alignedBuffer), std::end(alignedBuffer), 0);
             if (u16NameStringLen > PLDM_STR_UTF_16_MAX_LEN)
             {
-                lg2::error("Sensor name too long.");
-                return nullptr;
+                lg2::error("Auxiliary name too long.");
+                return std::nullopt;
             }
             memcpy(alignedBuffer, ptr, u16NameStringLen * sizeof(uint16_t));
             std::u16string u16NameString(alignedBuffer, u16NameStringLen);
@@ -837,7 +879,7 @@ std::shared_ptr<SensorAuxiliaryNames> Terminus::parseSensorAuxiliaryNamesPDR(
             catch (const std::range_error& e)
             {
                 lg2::error(
-                    "Exception while converting UTF-16 to UTF-8 for sensor auxiliary name: {ERROR}, Skipping this name.",
+                    "Exception while converting UTF-16 to UTF-8 for auxiliary name: {ERROR}, Skipping this name.",
                     "ERROR", e.what());
                 continue;
             }
@@ -845,10 +887,41 @@ std::shared_ptr<SensorAuxiliaryNames> Terminus::parseSensorAuxiliaryNamesPDR(
             nameStrings.emplace_back(std::make_pair(
                 nameLanguageTag, pldm::utils::trimNameForDbus(nameString)));
         }
-        sensorAuxNames.emplace_back(std::move(nameStrings));
+        auxNames.emplace_back(std::move(nameStrings));
+    }
+    return auxNames;
+}
+
+} // namespace
+
+std::shared_ptr<SensorAuxiliaryNames> Terminus::parseSensorAuxiliaryNamesPDR(
+    const std::vector<uint8_t>& pdrData)
+{
+    auto pdr = reinterpret_cast<const struct pldm_sensor_auxiliary_names_pdr*>(
+        pdrData.data());
+    auto sensorAuxNames = parseAuxiliaryNames(pdr->names, pdr->sensor_count);
+    if (!sensorAuxNames)
+    {
+        return nullptr;
     }
     return std::make_shared<SensorAuxiliaryNames>(
-        pdr->sensor_id, pdr->sensor_count, std::move(sensorAuxNames));
+        pdr->sensor_id, pdr->sensor_count, std::move(*sensorAuxNames));
+}
+
+std::shared_ptr<EffecterAuxiliaryNames>
+    Terminus::parseEffecterAuxiliaryNamesPDR(
+        const std::vector<uint8_t>& pdrData)
+{
+    auto pdr = reinterpret_cast<const struct pldm_effecter_aux_name_pdr*>(
+        pdrData.data());
+    auto effecterAuxNames =
+        parseAuxiliaryNames(pdr->effecter_names, pdr->effecter_count);
+    if (!effecterAuxNames)
+    {
+        return nullptr;
+    }
+    return std::make_shared<EffecterAuxiliaryNames>(
+        pdr->effecter_id, pdr->effecter_count, std::move(*effecterAuxNames));
 }
 
 std::shared_ptr<EntityAuxiliaryNames> Terminus::parseEntityAuxiliaryNamesPDR(

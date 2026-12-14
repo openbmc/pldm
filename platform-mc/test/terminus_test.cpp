@@ -119,6 +119,71 @@ TEST(TerminusTest, parseSensorAuxiliaryNamesPDRTest)
     EXPECT_EQ("S0_1", t1.getTerminusName().value());
 }
 
+TEST(TerminusTest, parseEffecterAuxiliaryNamesPDRTest)
+{
+    auto event = sdeventplus::Event::get_default();
+    auto t1 = pldm::platform_mc::Terminus(
+        1, 1 << PLDM_BASE | 1 << PLDM_PLATFORM, event);
+    std::vector<uint8_t> pdr{
+        0x1,
+        0x0,
+        0x0,
+        0x0,                               // record handle
+        0x1,                               // PDRHeaderVersion
+        PLDM_EFFECTER_AUXILIARY_NAMES_PDR, // PDRType
+        0x0,
+        0x0,                               // recordChangeNumber
+        29,
+        0,                                 // dataLength
+        0x0,
+        0x0,                               // PLDMTerminusHandle
+        0x31,
+        0x18,                              // effecterID
+        0x1,                               // effecterCount
+        0x1,                               // nameStringCount
+        'e',
+        'n',
+        0x0, // nameLanguageTag
+        0x0,
+        'E',
+        0x0,
+        'F',
+        0x0,
+        'F',
+        0x0,
+        'E',
+        0x0,
+        'C',
+        0x0,
+        'T',
+        0x0,
+        'E',
+        0x0,
+        'R',
+        0x0,
+        '1',
+        0x0,
+        0x0 // effecterName
+    };
+
+    t1.pdrs.emplace_back(pdr);
+    t1.parseTerminusPDRs();
+
+    EXPECT_EQ(nullptr, t1.getEffecterAuxiliaryNames(0x1832));
+
+    auto effecterAuxNames = t1.getEffecterAuxiliaryNames(0x1831);
+    ASSERT_NE(nullptr, effecterAuxNames);
+
+    const auto& [effecterId, effecterCnt, names] = *effecterAuxNames;
+    EXPECT_EQ(0x1831, effecterId);
+    EXPECT_EQ(1, effecterCnt);
+    ASSERT_EQ(1, names.size());
+    ASSERT_EQ(1, names[0].size());
+    EXPECT_EQ("en", names[0][0].first);
+    EXPECT_EQ("EFFECTER1", names[0][0].second);
+    EXPECT_EQ(nullptr, t1.getSensorAuxiliaryNames(0x1831));
+}
+
 TEST(TerminusTest, parseSensorAuxiliaryMultiNamesPDRTest)
 {
     auto event = sdeventplus::Event::get_default();
