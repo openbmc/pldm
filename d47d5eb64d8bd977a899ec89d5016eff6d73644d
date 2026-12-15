@@ -1,0 +1,61 @@
+{
+  "comments": [
+    {
+      "unresolved": true,
+      "key": {
+        "uuid": "e6c5bca7_a1db1c92",
+        "filename": "/COMMIT_MSG",
+        "patchSetId": 7
+      },
+      "lineNbr": 18,
+      "author": {
+        "id": 1002395
+      },
+      "writtenOn": "2026-12-15T11:47:58Z",
+      "side": 1,
+      "message": "Evident from CI status on patch and not needed.",
+      "revId": "d47d5eb64d8bd977a899ec89d5016eff6d73644d",
+      "serverId": "adbd0a64-1f21-4d83-b585-671fe73cb6e4"
+    },
+    {
+      "unresolved": true,
+      "key": {
+        "uuid": "a4cbfffb_881e3b4b",
+        "filename": "oem/nvidia/inventory_event_handler.hpp",
+        "patchSetId": 7
+      },
+      "lineNbr": 26,
+      "author": {
+        "id": 1002395
+      },
+      "writtenOn": "2026-12-15T11:47:58Z",
+      "side": 1,
+      "message": "if data is not strictly a string, std::span is better suited.",
+      "range": {
+        "startLine": 26,
+        "startChar": 14,
+        "endLine": 26,
+        "endChar": 30
+      },
+      "revId": "d47d5eb64d8bd977a899ec89d5016eff6d73644d",
+      "serverId": "adbd0a64-1f21-4d83-b585-671fe73cb6e4"
+    },
+    {
+      "unresolved": true,
+      "key": {
+        "uuid": "8e3d5b1f_3276187a",
+        "filename": "oem/nvidia/inventory_event_handler.hpp",
+        "patchSetId": 7
+      },
+      "lineNbr": 34,
+      "author": {
+        "id": 1002395
+      },
+      "writtenOn": "2026-12-15T11:47:58Z",
+      "side": 1,
+      "message": "Why this has to be class if it doesn\u0027t hold any state?",
+      "revId": "d47d5eb64d8bd977a899ec89d5016eff6d73644d",
+      "serverId": "adbd0a64-1f21-4d83-b585-671fe73cb6e4"
+    }
+  ]
+}
