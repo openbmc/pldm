@@ -2,6 +2,7 @@ test_src = declare_dependency(
     sources: [
         '../inventory_event_handler.cpp',
         '../inventory_request.cpp',
+        '../memory_inventory.cpp',
         '../processor_inventory.cpp',
     ],
 )
@@ -9,6 +10,7 @@ test_src = declare_dependency(
 tests = [
     'inventory_event_handler_test',
     'inventory_request_test',
+    'memory_inventory_test',
     'processor_inventory_test',
 ]
 

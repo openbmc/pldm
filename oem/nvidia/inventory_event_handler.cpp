@@ -73,14 +73,27 @@ int InventoryEventHandler::handleEvent(
 
     std::optional<ProcessorInventory> processor =
         decodeProcessorInventory(*document);
-    if (!processor)
+    if (processor)
+    {
+        publishProcessor(tid, *processor);
+    }
+    else
     {
         lg2::error("Inventory event from terminus {TID} has no processor",
                    "TID", tid);
-        return PLDM_SUCCESS;
     }
 
-    publishProcessor(tid, *processor);
+    std::optional<std::vector<MemoryInventory>> memory =
+        decodeMemoryInventory(*document);
+    if (memory)
+    {
+        publishMemory(tid, *memory);
+    }
+    else
+    {
+        lg2::error("Inventory event from terminus {TID} has no memory array",
+                   "TID", tid);
+    }
 
     return PLDM_SUCCESS;
 }

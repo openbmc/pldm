@@ -19,18 +19,41 @@ constexpr std::string_view document = R"({"Processor":[]})";
 constexpr std::string_view processorDocument =
     R"({"Processor":[{"CoreCount":4,"Id":"0x1f"}]})";
 
+constexpr std::string_view memoryDocument =
+    R"({"Memory":[{"MemorySizeKB":1024},{"MemoryDataWidth":64}]})";
+
 struct PublishedProcessor
 {
     pldm_tid_t tid;
     ProcessorInventory inventory;
 };
 
+struct PublishedMemory
+{
+    pldm_tid_t tid;
+    std::vector<MemoryInventory> inventory;
+};
+
+InventoryEventHandler makeHandler(std::optional<PublishedProcessor>& published,
+                                  std::optional<PublishedMemory>& memory)
+{
+    return InventoryEventHandler(
+        [&published](pldm_tid_t tid, const ProcessorInventory& inventory) {
+            published = PublishedProcessor{tid, inventory};
+        },
+        [&memory](pldm_tid_t tid,
+                  const std::vector<MemoryInventory>& inventory) {
+            memory = PublishedMemory{tid, inventory};
+        });
+}
+
 InventoryEventHandler makeHandler(std::optional<PublishedProcessor>& published)
 {
     return InventoryEventHandler(
         [&published](pldm_tid_t tid, const ProcessorInventory& inventory) {
             published = PublishedProcessor{tid, inventory};
-        });
+        },
+        [](pldm_tid_t, const std::vector<MemoryInventory>&) {});
 }
 
 std::vector<uint8_t> makeEvent(std::string_view payload, uint16_t declaredSize)
@@ -164,4 +187,34 @@ TEST(HandleInventoryEvent, PublishesProcessorOfTerminus)
     EXPECT_EQ(testTid, published->tid);
     EXPECT_EQ(4, published->inventory.coreCount);
     EXPECT_EQ(0x1fU, published->inventory.id);
+}
+
+TEST(HandleInventoryEvent, PublishesMemoryOfTerminus)
+{
+    std::optional<PublishedProcessor> published;
+    std::optional<PublishedMemory> memory;
+    auto handler = makeHandler(published, memory);
+    auto event = makeEvent(memoryDocument);
+
+    EXPECT_EQ(PLDM_SUCCESS,
+              handler.handleEvent(testTid, event.data(), event.size()));
+    EXPECT_FALSE(published.has_value());
+    ASSERT_TRUE(memory.has_value());
+    EXPECT_EQ(testTid, memory->tid);
+    ASSERT_EQ(2U, memory->inventory.size());
+    EXPECT_EQ(1024U, memory->inventory[0].memorySizeInKB);
+    EXPECT_EQ(64, memory->inventory[1].memoryDataWidth);
+}
+
+TEST(HandleInventoryEvent, PublishesNoMemoryWithoutMemoryArray)
+{
+    std::optional<PublishedProcessor> published;
+    std::optional<PublishedMemory> memory;
+    auto handler = makeHandler(published, memory);
+    auto event = makeEvent(processorDocument);
+
+    EXPECT_EQ(PLDM_SUCCESS,
+              handler.handleEvent(testTid, event.data(), event.size()));
+    EXPECT_TRUE(published.has_value());
+    EXPECT_FALSE(memory.has_value());
 }

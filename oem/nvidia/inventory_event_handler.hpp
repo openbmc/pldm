@@ -1,5 +1,6 @@
 #pragma once
 
+#include "oem/nvidia/memory_inventory.hpp"
 #include "oem/nvidia/processor_inventory.hpp"
 
 #include <libpldm/base.h>
@@ -10,6 +11,7 @@
 #include <optional>
 #include <string_view>
 #include <utility>
+#include <vector>
 
 namespace pldm
 {
@@ -42,19 +44,27 @@ class InventoryEventHandler
     using ProcessorPublisher =
         std::function<void(pldm_tid_t, const ProcessorInventory&)>;
 
+    /** @brief Publishes the memory devices of a terminus */
+    using MemoryPublisher =
+        std::function<void(pldm_tid_t, const std::vector<MemoryInventory>&)>;
+
     InventoryEventHandler() = delete;
 
     /** @brief Constructor
      *
      *  @param[in] publishProcessor - publishes the processor fields which an
      *                                inventory event of a terminus carries
+     *  @param[in] publishMemory - publishes the memory devices which an
+     *                             inventory event of a terminus carries
      */
-    explicit InventoryEventHandler(ProcessorPublisher publishProcessor) :
-        publishProcessor(std::move(publishProcessor))
+    InventoryEventHandler(ProcessorPublisher publishProcessor,
+                          MemoryPublisher publishMemory) :
+        publishProcessor(std::move(publishProcessor)),
+        publishMemory(std::move(publishMemory))
     {}
 
     /** @brief Decode one inventory event of a processor module and publish
-     *         the processor it reports
+     *         the processor and memory devices it reports
      *
      *  @param[in] tid - TID the event came from
      *  @param[in] eventData - event data including the header
@@ -67,6 +77,7 @@ class InventoryEventHandler
 
   private:
     ProcessorPublisher publishProcessor;
+    MemoryPublisher publishMemory;
 };
 
 } // namespace oem_nvidia

@@ -3,12 +3,19 @@
 #include "libpldmresponder/platform.hpp"
 #include "oem/nvidia/inventory_event_handler.hpp"
 #include "oem/nvidia/inventory_request.hpp"
+#include "oem/nvidia/memory_inventory.hpp"
 #include "oem/nvidia/processor_inventory.hpp"
 #include "platform-mc/manager.hpp"
 
 #include <libpldm/entity.h>
 
 #include <phosphor-logging/lg2.hpp>
+
+#include <format>
+#include <map>
+#include <memory>
+#include <string>
+#include <vector>
 
 namespace pldm
 {
@@ -43,6 +50,10 @@ class OemNVIDIA
             [platformManager](pldm_tid_t tid,
                               const ProcessorInventory& inventory) {
                 publishProcessor(platformManager, tid, inventory);
+            },
+            [this, platformManager](
+                pldm_tid_t tid, const std::vector<MemoryInventory>& inventory) {
+                publishMemory(platformManager, tid, inventory);
             })
     {
         createOemEventHandler(platformHandler, platformManager);
@@ -144,6 +155,67 @@ class OemNVIDIA
         publishProcessorInventory(inventory, *cpu, entity.getDecorators());
     }
 
+    /** @brief Publish the memory devices of an inventory event as D-Bus
+     *         objects contained by the processor of the terminus
+     *
+     *  The terminus has no entity for its memory devices, so one object is
+     *  created per device, named after the processor object and the position
+     *  of the device in the Memory array. The objects of the previous event
+     *  of the terminus are replaced.
+     *
+     *  @param[in] platformManager - Platform Manager
+     *  @param[in] tid - Terminus ID
+     *  @param[in] inventory - the memory devices
+     */
+    void publishMemory(platform_mc::Manager* platformManager, pldm_tid_t tid,
+                       const std::vector<MemoryInventory>& inventory)
+    {
+        memoryObjects.erase(tid);
+
+        auto entities = platformManager->findEntities(tid, PLDM_ENTITY_PROC);
+        if (entities.size() != 1)
+        {
+            lg2::error(
+                "Terminus {TID} has {COUNT} processor objects, expected 1, skip its memory inventory",
+                "TID", tid, "COUNT", entities.size());
+            return;
+        }
+
+        const auto& processor = entities.front();
+        auto& published = memoryObjects[tid];
+        published.processor = processor;
+
+        auto& bus = pldm::utils::DBusHandler::getBus();
+        const auto& processorPath = processor->getPath();
+        auto processorName =
+            processorPath.substr(processorPath.find_last_of('/') + 1);
+        for (size_t index = 0; index < inventory.size(); ++index)
+        {
+            auto name = std::format("{}_Dimm_{}", processorName, index);
+            auto path = std::format("{}_Dimm_{}", processorPath, index);
+            try
+            {
+                published.objects.emplace_back(std::make_unique<MemoryObject>(
+                    bus, path, name, processorPath, inventory[index]));
+            }
+            catch (const sdbusplus::exception_t& e)
+            {
+                lg2::error("Failed to create memory object {PATH}, {ERROR}",
+                           "PATH", path, "ERROR", e);
+            }
+        }
+    }
+
+    /** @brief Remove the memory objects whose processor object is gone with
+     *         its terminus
+     */
+    void removeOrphanedMemory()
+    {
+        std::erase_if(memoryObjects, [](const auto& entry) {
+            return entry.second.processor.expired();
+        });
+    }
+
     /** @brief Ask a terminus to send its inventory event
      *
      *  Sets the state effecter which the terminus names with
@@ -158,6 +230,8 @@ class OemNVIDIA
     exec::task<int> requestInventory(platform_mc::Manager* platformManager,
                                      pldm_tid_t tid)
     {
+        removeOrphanedMemory();
+
         if (!inventoryRequestSchedule.isDue(
                 tid, InventoryRequestSchedule::Clock::now()))
         {
@@ -195,6 +269,18 @@ class OemNVIDIA
 
     /** @brief Decides when the inventory of each terminus is requested */
     InventoryRequestSchedule inventoryRequestSchedule;
+
+    /** @brief The memory objects of a terminus and the processor which
+     *         contains them
+     */
+    struct PublishedMemory
+    {
+        std::weak_ptr<platform_mc::Entity> processor;
+        std::vector<std::unique_ptr<MemoryObject>> objects;
+    };
+
+    /** @brief The memory objects of each terminus */
+    std::map<pldm_tid_t, PublishedMemory> memoryObjects;
 };
 
 } // namespace oem_nvidia
