@@ -1316,8 +1316,8 @@ class GetPDR : public CommandInterface
     void printPDREntityAssociation(uint8_t* data, ordered_json& output)
     {
         const std::map<uint8_t, const char*> associationType = {
-            {PLDM_ENTITY_ASSOCIAION_PHYSICAL, "Physical"},
-            {PLDM_ENTITY_ASSOCIAION_LOGICAL, "Logical"},
+            {PLDM_ENTITY_ASSOCIATION_PHYSICAL, "Physical"},
+            {PLDM_ENTITY_ASSOCIATION_LOGICAL, "Logical"},
         };
 
         if (data == nullptr)

@@ -540,41 +540,41 @@ TEST(SetCoreCount, testgoodpath)
     auto tree = pldm_entity_association_tree_init();
 
     auto l1 = pldm_entity_association_tree_add_entity(
-        tree, &entities[0], 1, nullptr, PLDM_ENTITY_ASSOCIAION_PHYSICAL, true,
+        tree, &entities[0], 1, nullptr, PLDM_ENTITY_ASSOCIATION_PHYSICAL, true,
         true, 0xFFFF);
 
     auto l2 = pldm_entity_association_tree_add_entity(
-        tree, &entities[1], 1, l1, PLDM_ENTITY_ASSOCIAION_PHYSICAL, true, true,
+        tree, &entities[1], 1, l1, PLDM_ENTITY_ASSOCIATION_PHYSICAL, true, true,
         0xFFFF);
 
     auto l3a = pldm_entity_association_tree_add_entity(
-        tree, &entities[2], 0, l2, PLDM_ENTITY_ASSOCIAION_PHYSICAL, true, true,
+        tree, &entities[2], 0, l2, PLDM_ENTITY_ASSOCIATION_PHYSICAL, true, true,
         0xFFFF);
     auto l3b = pldm_entity_association_tree_add_entity(
-        tree, &entities[3], 1, l2, PLDM_ENTITY_ASSOCIAION_PHYSICAL, true, true,
+        tree, &entities[3], 1, l2, PLDM_ENTITY_ASSOCIATION_PHYSICAL, true, true,
         0xFFFF);
 
     auto l4a = pldm_entity_association_tree_add_entity(
-        tree, &entities[4], 0, l3a, PLDM_ENTITY_ASSOCIAION_PHYSICAL, true, true,
-        0xFFFF);
+        tree, &entities[4], 0, l3a, PLDM_ENTITY_ASSOCIATION_PHYSICAL, true,
+        true, 0xFFFF);
     auto l4b = pldm_entity_association_tree_add_entity(
-        tree, &entities[5], 1, l3a, PLDM_ENTITY_ASSOCIAION_PHYSICAL, true, true,
-        0xFFFF);
+        tree, &entities[5], 1, l3a, PLDM_ENTITY_ASSOCIATION_PHYSICAL, true,
+        true, 0xFFFF);
 
     auto l5a = pldm_entity_association_tree_add_entity(
-        tree, &entities[6], 0, l3b, PLDM_ENTITY_ASSOCIAION_PHYSICAL, true, true,
-        0xFFFF);
+        tree, &entities[6], 0, l3b, PLDM_ENTITY_ASSOCIATION_PHYSICAL, true,
+        true, 0xFFFF);
     auto l5b = pldm_entity_association_tree_add_entity(
-        tree, &entities[7], 1, l3b, PLDM_ENTITY_ASSOCIAION_PHYSICAL, true, true,
-        0xFFFF);
+        tree, &entities[7], 1, l3b, PLDM_ENTITY_ASSOCIATION_PHYSICAL, true,
+        true, 0xFFFF);
 
     auto l5c = pldm_entity_association_tree_add_entity(
-        tree, &entities[8], 0, l5a, PLDM_ENTITY_ASSOCIAION_PHYSICAL, true, true,
-        0xFFFF);
+        tree, &entities[8], 0, l5a, PLDM_ENTITY_ASSOCIATION_PHYSICAL, true,
+        true, 0xFFFF);
 
     auto l5ca = pldm_entity_association_tree_add_entity(
-        tree, &entities[8], 0, l5b, PLDM_ENTITY_ASSOCIAION_PHYSICAL, true, true,
-        0xFFFF);
+        tree, &entities[8], 0, l5b, PLDM_ENTITY_ASSOCIATION_PHYSICAL, true,
+        true, 0xFFFF);
 
     pldm::utils::EntityAssociations entityAssociations = {
         {l1, l2},        {l2, l3a, l3b}, {l3a, l4a, l4b},

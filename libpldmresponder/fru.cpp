@@ -123,7 +123,7 @@ void FruImpl::updateAssociationTree(const dbus::ObjectValueTree& objects,
                 {
                     auto node = pldm_entity_association_tree_add_entity(
                         entityTree, &entity, 0xFFFF, nullptr,
-                        PLDM_ENTITY_ASSOCIAION_PHYSICAL, false, true, 0xFFFF);
+                        PLDM_ENTITY_ASSOCIATION_PHYSICAL, false, true, 0xFFFF);
                     objToEntityNode[currPath] = node;
                 }
                 else
@@ -133,7 +133,7 @@ void FruImpl::updateAssociationTree(const dbus::ObjectValueTree& objects,
                         auto node = pldm_entity_association_tree_add_entity(
                             entityTree, &entity, 0xFFFF,
                             objToEntityNode[prePath],
-                            PLDM_ENTITY_ASSOCIAION_PHYSICAL, false, true,
+                            PLDM_ENTITY_ASSOCIATION_PHYSICAL, false, true,
                             0xFFFF);
                         objToEntityNode[currPath] = node;
                     }
