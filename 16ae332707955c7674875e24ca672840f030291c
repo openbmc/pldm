@@ -1,0 +1,72 @@
+{
+  "comments": [
+    {
+      "unresolved": true,
+      "key": {
+        "uuid": "406c85aa_6cf40ef4",
+        "filename": "platform-mc/entity.hpp",
+        "patchSetId": 47
+      },
+      "lineNbr": 37,
+      "author": {
+        "id": 1002395
+      },
+      "writtenOn": "2026-12-16T11:11:25Z",
+      "side": 1,
+      "message": "Let `Terminus` class only hold single `Entity` object. This class would have std::vector\u003cEntity\u003e as member data. All the entity related operation, looping over all level of Entities, describing association on dbus, formatting inventory object path name and creating inventory D-Bus inventory interface will be handled by this class. This way class `Terminus` remains compact and implementation details are easier to understand once it is part of this class.",
+      "revId": "16ae332707955c7674875e24ca672840f030291c",
+      "serverId": "adbd0a64-1f21-4d83-b585-671fe73cb6e4"
+    },
+    {
+      "unresolved": true,
+      "key": {
+        "uuid": "a80e3586_10974bfd",
+        "filename": "platform-mc/terminus.cpp",
+        "patchSetId": 47
+      },
+      "lineNbr": 284,
+      "author": {
+        "id": 1002395
+      },
+      "writtenOn": "2026-12-16T11:11:25Z",
+      "side": 1,
+      "message": "Wouldn\u0027t a terminus can have multiple PDRs having same container id? We should handle that here.",
+      "revId": "16ae332707955c7674875e24ca672840f030291c",
+      "serverId": "adbd0a64-1f21-4d83-b585-671fe73cb6e4"
+    },
+    {
+      "unresolved": true,
+      "key": {
+        "uuid": "c024c7d9_ce708a8d",
+        "filename": "platform-mc/terminus.cpp",
+        "patchSetId": 47
+      },
+      "lineNbr": 366,
+      "author": {
+        "id": 1002395
+      },
+      "writtenOn": "2026-12-16T11:11:25Z",
+      "side": 1,
+      "message": "Reserve the size before appending the elements into the vector.",
+      "revId": "16ae332707955c7674875e24ca672840f030291c",
+      "serverId": "adbd0a64-1f21-4d83-b585-671fe73cb6e4"
+    },
+    {
+      "unresolved": true,
+      "key": {
+        "uuid": "7cf52713_45c120f5",
+        "filename": "platform-mc/terminus.cpp",
+        "patchSetId": 47
+      },
+      "lineNbr": 437,
+      "author": {
+        "id": 1002395
+      },
+      "writtenOn": "2026-12-16T11:11:25Z",
+      "side": 1,
+      "message": "Does this add support for cascaded Entity containment? If not let\u0027s add it.",
+      "revId": "16ae332707955c7674875e24ca672840f030291c",
+      "serverId": "adbd0a64-1f21-4d83-b585-671fe73cb6e4"
+    }
+  ]
+}
