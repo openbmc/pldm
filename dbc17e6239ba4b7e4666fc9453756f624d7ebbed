@@ -1,0 +1,38 @@
+{
+  "comments": [
+    {
+      "unresolved": true,
+      "key": {
+        "uuid": "3b4c2e98_63c74df7",
+        "filename": "platform-mc/numeric_sensor.cpp",
+        "patchSetId": 18
+      },
+      "lineNbr": 181,
+      "author": {
+        "id": 1002395
+      },
+      "writtenOn": "2026-12-16T10:24:37Z",
+      "side": 1,
+      "message": "We can add wrapper util function over `getSensorDataValue` so it can be used in `platform-mc/sensor_manager.cpp` also.",
+      "revId": "dbc17e6239ba4b7e4666fc9453756f624d7ebbed",
+      "serverId": "adbd0a64-1f21-4d83-b585-671fe73cb6e4"
+    },
+    {
+      "unresolved": true,
+      "key": {
+        "uuid": "e285f0e8_a13fda3a",
+        "filename": "platform-mc/sensor_manager.cpp",
+        "patchSetId": 18
+      },
+      "lineNbr": 391,
+      "author": {
+        "id": 1002395
+      },
+      "writtenOn": "2026-12-16T10:24:37Z",
+      "side": 1,
+      "message": "Shouldn\u0027t we also set the value to NaN as before if value is not valid?",
+      "revId": "dbc17e6239ba4b7e4666fc9453756f624d7ebbed",
+      "serverId": "adbd0a64-1f21-4d83-b585-671fe73cb6e4"
+    }
+  ]
+}
