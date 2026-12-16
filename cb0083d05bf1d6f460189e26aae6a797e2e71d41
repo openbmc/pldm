@@ -1,0 +1,21 @@
+{
+  "comments": [
+    {
+      "unresolved": true,
+      "key": {
+        "uuid": "6f9a4296_87e9498d",
+        "filename": "platform-mc/state_set.hpp",
+        "patchSetId": 5
+      },
+      "lineNbr": 62,
+      "author": {
+        "id": 1002395
+      },
+      "writtenOn": "2026-12-16T11:55:46Z",
+      "side": 1,
+      "message": "This patch is difficult to review since use of this class is in child patch. Can we merge the child into this patch?",
+      "revId": "cb0083d05bf1d6f460189e26aae6a797e2e71d41",
+      "serverId": "adbd0a64-1f21-4d83-b585-671fe73cb6e4"
+    }
+  ]
+}
