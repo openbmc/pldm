@@ -16,6 +16,24 @@
       "message": "depends on https://gerrit.openbmc.org/c/openbmc/libpldm/+/94584/12\n\nwait for libpldm merged",
       "revId": "1dedd40dffdeda84f6934855820608a9795f063e",
       "serverId": "adbd0a64-1f21-4d83-b585-671fe73cb6e4"
+    },
+    {
+      "unresolved": false,
+      "key": {
+        "uuid": "7de8d4ed_e0d41c01",
+        "filename": "/PATCHSET_LEVEL",
+        "patchSetId": 1
+      },
+      "lineNbr": 0,
+      "author": {
+        "id": 1002838
+      },
+      "writtenOn": "2026-12-17T03:53:22Z",
+      "side": 1,
+      "message": "Done",
+      "parentUuid": "7bc10fce_5e6819e6",
+      "revId": "1dedd40dffdeda84f6934855820608a9795f063e",
+      "serverId": "adbd0a64-1f21-4d83-b585-671fe73cb6e4"
     }
   ]
 }
