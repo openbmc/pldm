@@ -87,7 +87,7 @@ TEST(NumericSensor, conversionFormula)
     };
 
     auto numericSensorPdr = std::make_shared<pldm_numeric_sensor_value_pdr>();
-    std::printf("pdr size=%ld\n", pdr1.size());
+    std::printf("pdr size=%zu\n", pdr1.size());
     auto rc = decode_numeric_sensor_pdr_data(pdr1.data(), pdr1.size(),
                                              numericSensorPdr.get());
     EXPECT_EQ(rc, PLDM_SUCCESS);
