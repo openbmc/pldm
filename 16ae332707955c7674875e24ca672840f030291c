@@ -18,6 +18,24 @@
       "serverId": "adbd0a64-1f21-4d83-b585-671fe73cb6e4"
     },
     {
+      "unresolved": false,
+      "key": {
+        "uuid": "3b5e4ce0_3916b5b4",
+        "filename": "platform-mc/entity.hpp",
+        "patchSetId": 47
+      },
+      "lineNbr": 37,
+      "author": {
+        "id": 1002885
+      },
+      "writtenOn": "2026-12-17T06:28:09Z",
+      "side": 1,
+      "message": "Acknowledged, I have introduced an `EntityManager` class to handle entity creation, naming, lookup, and containment associations.",
+      "parentUuid": "406c85aa_6cf40ef4",
+      "revId": "16ae332707955c7674875e24ca672840f030291c",
+      "serverId": "adbd0a64-1f21-4d83-b585-671fe73cb6e4"
+    },
+    {
       "unresolved": true,
       "key": {
         "uuid": "a80e3586_10974bfd",
@@ -31,6 +49,24 @@
       "writtenOn": "2026-12-16T11:11:25Z",
       "side": 1,
       "message": "Wouldn\u0027t a terminus can have multiple PDRs having same container id? We should handle that here.",
+      "revId": "16ae332707955c7674875e24ca672840f030291c",
+      "serverId": "adbd0a64-1f21-4d83-b585-671fe73cb6e4"
+    },
+    {
+      "unresolved": false,
+      "key": {
+        "uuid": "cae31d38_d65f1152",
+        "filename": "platform-mc/terminus.cpp",
+        "patchSetId": 47
+      },
+      "lineNbr": 284,
+      "author": {
+        "id": 1002885
+      },
+      "writtenOn": "2026-12-17T06:28:09Z",
+      "side": 1,
+      "message": "Indeed DSP0248 allows multiple Entity Association PDRs to share the same container ID.\nThe implementation already retains each record and processes all contained entities, including duplicated entries.\n\nTo ensure the handling, I have added `linkedEntityAssociationPDRTest` to cover this scenario.",
+      "parentUuid": "a80e3586_10974bfd",
       "revId": "16ae332707955c7674875e24ca672840f030291c",
       "serverId": "adbd0a64-1f21-4d83-b585-671fe73cb6e4"
     },
@@ -52,6 +88,24 @@
       "serverId": "adbd0a64-1f21-4d83-b585-671fe73cb6e4"
     },
     {
+      "unresolved": false,
+      "key": {
+        "uuid": "a5e517f2_e2ed25c6",
+        "filename": "platform-mc/terminus.cpp",
+        "patchSetId": 47
+      },
+      "lineNbr": 366,
+      "author": {
+        "id": 1002885
+      },
+      "writtenOn": "2026-12-17T06:28:09Z",
+      "side": 1,
+      "message": "Done in PS49.",
+      "parentUuid": "c024c7d9_ce708a8d",
+      "revId": "16ae332707955c7674875e24ca672840f030291c",
+      "serverId": "adbd0a64-1f21-4d83-b585-671fe73cb6e4"
+    },
+    {
       "unresolved": true,
       "key": {
         "uuid": "7cf52713_45c120f5",
@@ -65,6 +119,24 @@
       "writtenOn": "2026-12-16T11:11:25Z",
       "side": 1,
       "message": "Does this add support for cascaded Entity containment? If not let\u0027s add it.",
+      "revId": "16ae332707955c7674875e24ca672840f030291c",
+      "serverId": "adbd0a64-1f21-4d83-b585-671fe73cb6e4"
+    },
+    {
+      "unresolved": false,
+      "key": {
+        "uuid": "16ed0d6b_d1402e68",
+        "filename": "platform-mc/terminus.cpp",
+        "patchSetId": 47
+      },
+      "lineNbr": 437,
+      "author": {
+        "id": 1002885
+      },
+      "writtenOn": "2026-12-17T06:28:09Z",
+      "side": 1,
+      "message": "Yes, cascaded physical containment is already supported through the `contained_by` and `containing` association.",
+      "parentUuid": "7cf52713_45c120f5",
       "revId": "16ae332707955c7674875e24ca672840f030291c",
       "serverId": "adbd0a64-1f21-4d83-b585-671fe73cb6e4"
     }
