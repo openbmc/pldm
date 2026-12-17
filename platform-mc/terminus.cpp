@@ -285,7 +285,7 @@ void Terminus::parseTerminusPDRs()
             // Use entity aux name
             terminusName = static_cast<std::string>(tName.value());
         }
-        else
+        else if (terminusName != static_cast<std::string>(tName.value()))
         {
             // Append entity aux name to the EM config name
             terminusName += "_" + static_cast<std::string>(tName.value());
