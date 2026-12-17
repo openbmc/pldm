@@ -46,7 +46,7 @@ TEST_F(EventManagerTest, processNumericSensorEventTest)
     static constexpr uint8_t WARNING_HIGH = 45;
     pldm_tid_t tid = 1;
     termini[tid] = std::make_shared<pldm::platform_mc::Terminus>(
-        tid, 1 << PLDM_BASE | 1 << PLDM_PLATFORM, event, terminusManager);
+        tid, 1 << PLDM_BASE | 1 << PLDM_PLATFORM, event);
     std::vector<uint8_t> pdr1{
         0x1,
         0x0,
@@ -175,7 +175,7 @@ TEST_F(EventManagerTest, SetEventReceiverTest)
         terminusManager.mapTid(pldm::MctpInfo(10, "", "", 1, std::nullopt));
     auto tid = mappedTid.value();
     termini[tid] = std::make_shared<pldm::platform_mc::Terminus>(
-        tid, 1 << PLDM_BASE | 1 << PLDM_PLATFORM, event, terminusManager);
+        tid, 1 << PLDM_BASE | 1 << PLDM_PLATFORM, event);
     auto terminus = termini[tid];
 
     /* Set supported command by terminus */
@@ -401,7 +401,7 @@ TEST_F(EventManagerTest, pldmMessagePollEventTest)
     // The poll event of a terminus is recorded in the terminus
     pldm_tid_t tid = 1;
     termini[tid] = std::make_shared<pldm::platform_mc::Terminus>(
-        tid, 1 << PLDM_BASE | 1 << PLDM_PLATFORM, event, terminusManager);
+        tid, 1 << PLDM_BASE | 1 << PLDM_PLATFORM, event);
     auto rc = eventManager.handlePlatformEvent(
         tid, 0x00, PLDM_MESSAGE_POLL_EVENT, eventData.data(), eventData.size());
     EXPECT_EQ(PLDM_SUCCESS, rc);
@@ -444,7 +444,7 @@ TEST_F(EventManagerTest, pollForPlatformEventTaskMultipartTransferTest)
         terminusManager.mapTid(pldm::MctpInfo(10, "", "", 1, std::nullopt));
     auto tid = mappedTid.value();
     termini[tid] = std::make_shared<pldm::platform_mc::Terminus>(
-        tid, 1 << PLDM_BASE | 1 << PLDM_PLATFORM, event, terminusManager);
+        tid, 1 << PLDM_BASE | 1 << PLDM_PLATFORM, event);
     auto terminus = termini[tid];
 
     // queue pollForPlatformEventMessage first part response

@@ -1,12 +1,6 @@
-#include "common/instance_id.hpp"
 #include "common/utils.hpp"
-#include "mock_terminus_manager.hpp"
 #include "platform-mc/dbus_impl_fru.hpp"
-#include "platform-mc/numeric_sensor.hpp"
-#include "platform-mc/platform_manager.hpp"
 #include "platform-mc/terminus.hpp"
-#include "requester/handler.hpp"
-#include "test/test_instance_id.hpp"
 
 #include <libpldm/entity.h>
 #include <libpldm/fru.h>
@@ -19,32 +13,12 @@
 
 #include <gtest/gtest.h>
 
-class TerminusTestFixture : public testing::Test
+TEST(TerminusTest, supportedTypeTest)
 {
-  protected:
-    TerminusTestFixture() :
-        bus(pldm::utils::DBusHandler::getBus()),
-        event(sdeventplus::Event::get_default()), instanceIdDb(),
-        reqHandler(pldmTransport, event, instanceIdDb, false,
-                   std::chrono::seconds(1), 2, std::chrono::milliseconds(100)),
-        mockTerminusManager(event, reqHandler, instanceIdDb, termini, nullptr)
-    {}
-
-    PldmTransport* pldmTransport = nullptr;
-    sdbusplus::bus_t& bus;
-    sdeventplus::Event event;
-    TestInstanceIdDb instanceIdDb;
-    pldm::requester::Handler<pldm::requester::Request> reqHandler;
-    pldm::platform_mc::MockTerminusManager mockTerminusManager;
-    std::map<pldm_tid_t, std::shared_ptr<pldm::platform_mc::Terminus>> termini;
-};
-
-TEST_F(TerminusTestFixture, supportedTypeTest)
-{
-    auto t1 = pldm::platform_mc::Terminus(1, 1 << PLDM_BASE, event,
-                                          mockTerminusManager);
+    auto event = sdeventplus::Event::get_default();
+    auto t1 = pldm::platform_mc::Terminus(1, 1 << PLDM_BASE, event);
     auto t2 = pldm::platform_mc::Terminus(
-        2, 1 << PLDM_BASE | 1 << PLDM_PLATFORM, event, mockTerminusManager);
+        2, 1 << PLDM_BASE | 1 << PLDM_PLATFORM, event);
 
     EXPECT_EQ(true, t1.doesSupportType(PLDM_BASE));
     EXPECT_EQ(false, t1.doesSupportType(PLDM_PLATFORM));
@@ -52,19 +26,20 @@ TEST_F(TerminusTestFixture, supportedTypeTest)
     EXPECT_EQ(true, t2.doesSupportType(PLDM_PLATFORM));
 }
 
-TEST_F(TerminusTestFixture, getTidTest)
+TEST(TerminusTest, getTidTest)
 {
+    auto event = sdeventplus::Event::get_default();
     const pldm_tid_t tid = 1;
-    auto t1 = pldm::platform_mc::Terminus(tid, 1 << PLDM_BASE, event,
-                                          mockTerminusManager);
+    auto t1 = pldm::platform_mc::Terminus(tid, 1 << PLDM_BASE, event);
 
     EXPECT_EQ(tid, t1.getTid());
 }
 
-TEST_F(TerminusTestFixture, parseSensorAuxiliaryNamesPDRTest)
+TEST(TerminusTest, parseSensorAuxiliaryNamesPDRTest)
 {
+    auto event = sdeventplus::Event::get_default();
     auto t1 = pldm::platform_mc::Terminus(
-        1, 1 << PLDM_BASE | 1 << PLDM_PLATFORM, event, mockTerminusManager);
+        1, 1 << PLDM_BASE | 1 << PLDM_PLATFORM, event);
     std::vector<uint8_t> pdr1{
         0x0,
         0x0,
@@ -144,10 +119,11 @@ TEST_F(TerminusTestFixture, parseSensorAuxiliaryNamesPDRTest)
     EXPECT_EQ("S0_1", t1.getTerminusName().value());
 }
 
-TEST_F(TerminusTestFixture, parseSensorAuxiliaryMultiNamesPDRTest)
+TEST(TerminusTest, parseSensorAuxiliaryMultiNamesPDRTest)
 {
+    auto event = sdeventplus::Event::get_default();
     auto t1 = pldm::platform_mc::Terminus(
-        1, 1 << PLDM_BASE | 1 << PLDM_PLATFORM, event, mockTerminusManager);
+        1, 1 << PLDM_BASE | 1 << PLDM_PLATFORM, event);
     std::vector<uint8_t> pdr1{
         0x0,
         0x0,
@@ -263,10 +239,11 @@ TEST_F(TerminusTestFixture, parseSensorAuxiliaryMultiNamesPDRTest)
     EXPECT_EQ("S0_1", t1.getTerminusName().value());
 }
 
-TEST_F(TerminusTestFixture, parseSensorAuxiliaryNamesMultiSensorsPDRTest)
+TEST(TerminusTest, parseSensorAuxiliaryNamesMultiSensorsPDRTest)
 {
+    auto event = sdeventplus::Event::get_default();
     auto t1 = pldm::platform_mc::Terminus(
-        1, 1 << PLDM_BASE | 1 << PLDM_PLATFORM, event, mockTerminusManager);
+        1, 1 << PLDM_BASE | 1 << PLDM_PLATFORM, event);
     std::vector<uint8_t> pdr1{
         0x0,
         0x0,
@@ -384,10 +361,11 @@ TEST_F(TerminusTestFixture, parseSensorAuxiliaryNamesMultiSensorsPDRTest)
     EXPECT_EQ("S0_1", t1.getTerminusName().value());
 }
 
-TEST_F(TerminusTestFixture, parseEffecterAuxiliaryNamesPDRTest)
+TEST(TerminusTest, parseEffecterAuxiliaryNamesPDRTest)
 {
+    auto event = sdeventplus::Event::get_default();
     auto t1 = pldm::platform_mc::Terminus(
-        1, 1 << PLDM_BASE | 1 << PLDM_PLATFORM, event, mockTerminusManager);
+        1, 1 << PLDM_BASE | 1 << PLDM_PLATFORM, event);
     std::vector<uint8_t> pdr1{
         0x1,
         0x0,
@@ -508,20 +486,22 @@ std::vector<uint8_t> buildFruRecord(
     return record;
 }
 
-TEST_F(TerminusTestFixture, fruDecoratorsNotCreatedWithoutFruDataTest)
+TEST(TerminusTest, fruDecoratorsNotCreatedWithoutFruDataTest)
 {
+    auto event = sdeventplus::Event::get_default();
     auto t1 = pldm::platform_mc::Terminus(
-        1, 1 << PLDM_BASE | 1 << PLDM_PLATFORM, event, mockTerminusManager);
+        1, 1 << PLDM_BASE | 1 << PLDM_PLATFORM, event);
     t1.setTerminusName("FruTestNoData");
 
     // updateInventoryWithFru() is never called for a terminus without FRU
     EXPECT_EQ(nullptr, t1.getFruDecorators());
 }
 
-TEST_F(TerminusTestFixture, fruDecoratorsNotCreatedForNonDecoratorFieldsTest)
+TEST(TerminusTest, fruDecoratorsNotCreatedForNonDecoratorFieldsTest)
 {
+    auto event = sdeventplus::Event::get_default();
     auto t1 = pldm::platform_mc::Terminus(
-        1, 1 << PLDM_BASE | 1 << PLDM_PLATFORM, event, mockTerminusManager);
+        1, 1 << PLDM_BASE | 1 << PLDM_PLATFORM, event);
     t1.setTerminusName("FruTestNonDecorator");
 
     // Vendor and Chassis do not map to any decorator property, and an empty
@@ -539,10 +519,11 @@ TEST_F(TerminusTestFixture, fruDecoratorsNotCreatedForNonDecoratorFieldsTest)
     EXPECT_EQ(nullptr, decorators->getCompatible());
 }
 
-TEST_F(TerminusTestFixture, fruDecoratorsCreatedOnlyForMappedFieldsTest)
+TEST(TerminusTest, fruDecoratorsCreatedOnlyForMappedFieldsTest)
 {
+    auto event = sdeventplus::Event::get_default();
     auto t1 = pldm::platform_mc::Terminus(
-        1, 1 << PLDM_BASE | 1 << PLDM_PLATFORM, event, mockTerminusManager);
+        1, 1 << PLDM_BASE | 1 << PLDM_PLATFORM, event);
     t1.setTerminusName("FruTestModelOnly");
 
     auto fru = buildFruRecord({{PLDM_FRU_FIELD_TYPE_MODEL, "Model1"}});
@@ -558,7 +539,7 @@ TEST_F(TerminusTestFixture, fruDecoratorsCreatedOnlyForMappedFieldsTest)
     EXPECT_EQ(nullptr, decorators->getCompatible());
 
     auto t2 = pldm::platform_mc::Terminus(
-        2, 1 << PLDM_BASE | 1 << PLDM_PLATFORM, event, mockTerminusManager);
+        2, 1 << PLDM_BASE | 1 << PLDM_PLATFORM, event);
     t2.setTerminusName("FruTestPnVersion");
 
     fru = buildFruRecord(
@@ -575,7 +556,7 @@ TEST_F(TerminusTestFixture, fruDecoratorsCreatedOnlyForMappedFieldsTest)
     EXPECT_EQ(nullptr, decorators->getCompatible());
 
     auto t3 = pldm::platform_mc::Terminus(
-        3, 1 << PLDM_BASE | 1 << PLDM_PLATFORM, event, mockTerminusManager);
+        3, 1 << PLDM_BASE | 1 << PLDM_PLATFORM, event);
     t3.setTerminusName("FruTestTagName");
 
     fru = buildFruRecord({{PLDM_FRU_FIELD_TYPE_ASSET_TAG, "Tag3"},
@@ -593,10 +574,11 @@ TEST_F(TerminusTestFixture, fruDecoratorsCreatedOnlyForMappedFieldsTest)
     EXPECT_EQ(nullptr, decorators->getRevision());
 }
 
-TEST_F(TerminusTestFixture, fruDecoratorsCreatedForAllMappedFieldsTest)
+TEST(TerminusTest, fruDecoratorsCreatedForAllMappedFieldsTest)
 {
+    auto event = sdeventplus::Event::get_default();
     auto t1 = pldm::platform_mc::Terminus(
-        1, 1 << PLDM_BASE | 1 << PLDM_PLATFORM, event, mockTerminusManager);
+        1, 1 << PLDM_BASE | 1 << PLDM_PLATFORM, event);
     t1.setTerminusName("FruTestAllFields");
 
     auto fru = buildFruRecord(
@@ -655,10 +637,11 @@ TEST(TerminusTest, fruDecoratorsCreationFailureRemovesCreatedTest)
     EXPECT_EQ("B1", first.getRevision()->version());
 }
 
-TEST_F(TerminusTestFixture, parsePDRTestNoSensorPDR)
+TEST(TerminusTest, parsePDRTestNoSensorPDR)
 {
+    auto event = sdeventplus::Event::get_default();
     auto t1 = pldm::platform_mc::Terminus(
-        1, 1 << PLDM_BASE | 1 << PLDM_PLATFORM, event, mockTerminusManager);
+        1, 1 << PLDM_BASE | 1 << PLDM_PLATFORM, event);
     std::vector<uint8_t> pdr1{
         0x1, 0x0, 0x0,
         0x0,                             // record handle
