@@ -16,12 +16,10 @@ namespace platform_mc
 {
 
 Terminus::Terminus(pldm_tid_t tid, uint64_t supportedTypes,
-                   sdeventplus::Event& event,
-                   TerminusManager& terminusManager) :
+                   sdeventplus::Event& event) :
     initialized(false), maxBufferSize(PLDM_PLATFORM_EVENT_MSG_MAX_BUFFER_SIZE),
     synchronyConfigurationSupported(0), tid(tid),
-    supportedTypes(supportedTypes), event(event),
-    terminusManager(terminusManager)
+    supportedTypes(supportedTypes), event(event)
 {}
 
 bool Terminus::doesSupportType(uint8_t type)
@@ -184,21 +182,6 @@ void Terminus::parseTerminusPDRs()
                 sensorAuxiliaryNamesTbl.emplace_back(std::move(sensorAuxNames));
                 break;
             }
-            case PLDM_EFFECTER_AUXILIARY_NAMES_PDR:
-            {
-                auto effecterAuxNames = parseEffecterAuxiliaryNamesPDR(pdr);
-                if (!effecterAuxNames)
-                {
-                    lg2::error(
-                        "Failed to parse PDR with type {TYPE} handle {HANDLE}",
-                        "TYPE", pdrHdr->type, "HANDLE",
-                        static_cast<uint32_t>(pdrHdr->record_handle));
-                    continue;
-                }
-                effecterAuxiliaryNamesTbl.emplace_back(
-                    std::move(effecterAuxNames));
-                break;
-            }
             case PLDM_NUMERIC_SENSOR_PDR:
             {
                 auto parsedPdr = parseNumericSensorPDR(pdr);
@@ -211,20 +194,6 @@ void Terminus::parseTerminusPDRs()
                     continue;
                 }
                 numericSensorPdrs.emplace_back(std::move(parsedPdr));
-                break;
-            }
-            case PLDM_NUMERIC_EFFECTER_PDR:
-            {
-                auto parsedPdr = parseNumericEffecterPDR(pdr);
-                if (!parsedPdr)
-                {
-                    lg2::error(
-                        "Failed to parse Effecter PDR with type {TYPE} handle {HANDLE}",
-                        "TYPE", pdrHdr->type, "HANDLE",
-                        static_cast<uint32_t>(pdrHdr->record_handle));
-                    continue;
-                }
-                numericEffecterPdrs.emplace_back(std::move(parsedPdr));
                 break;
             }
             case PLDM_COMPACT_NUMERIC_SENSOR_PDR:
@@ -316,7 +285,7 @@ void Terminus::addNextSensorFromPDRs()
     if (terminusName.empty())
     {
         lg2::error(
-            "Terminus ID {TID}: DOES NOT have name. Skip Adding sensors/effecters.",
+            "Terminus ID {TID}: DOES NOT have name. Skip Adding sensors.",
             "TID", tid);
         return;
     }
@@ -343,41 +312,11 @@ void Terminus::addNextSensorFromPDRs()
     else
     {
         sensorPdrIt = 0;
-        // All sensors are created, continue with the effecters
-        addNextEffecterFromPDRs();
         return;
     }
 
     // Move the iteration to the next sensor PDR
     sensorPdrIt++;
-}
-
-void Terminus::addNextEffecterFromPDRs()
-{
-    effecterCreationEvent.reset();
-
-    if (terminusName.empty())
-    {
-        lg2::error(
-            "Terminus ID {TID}: DOES NOT have name. Skip Adding effecters.",
-            "TID", tid);
-        return;
-    }
-
-    if (effecterPdrIt >= numericEffecterPdrs.size())
-    {
-        effecterPdrIt = 0;
-        return;
-    }
-
-    const auto& pdr = numericEffecterPdrs[effecterPdrIt];
-    // Defer adding the next Numeric Effecter
-    effecterCreationEvent = std::make_unique<sdeventplus::source::Defer>(
-        event,
-        std::bind(std::mem_fn(&Terminus::addNumericEffecter), this, pdr));
-
-    // Move the iteration to the next effecter PDR
-    effecterPdrIt++;
 }
 
 std::shared_ptr<SensorAuxiliaryNames> Terminus::getSensorAuxiliaryNames(
@@ -393,25 +332,6 @@ std::shared_ptr<SensorAuxiliaryNames> Terminus::getSensorAuxiliaryNames(
         });
 
     if (it != sensorAuxiliaryNamesTbl.end())
-    {
-        return *it;
-    }
-    return nullptr;
-};
-
-std::shared_ptr<EffecterAuxiliaryNames> Terminus::getEffecterAuxiliaryNames(
-    EffecterID id)
-{
-    auto it = std::find_if(
-        effecterAuxiliaryNamesTbl.begin(), effecterAuxiliaryNamesTbl.end(),
-        [id](const std::shared_ptr<EffecterAuxiliaryNames>&
-                 effecterAuxiliaryNames) {
-            const auto& [effecterId, effecterCnt, effecterNames] =
-                *effecterAuxiliaryNames;
-            return effecterId == id;
-        });
-
-    if (it != effecterAuxiliaryNamesTbl.end())
     {
         return *it;
     }
@@ -471,86 +391,6 @@ std::shared_ptr<SensorAuxiliaryNames> Terminus::parseSensorAuxiliaryNamesPDR(
     }
     return std::make_shared<SensorAuxiliaryNames>(
         pdr->sensor_id, pdr->sensor_count, std::move(sensorAuxNames));
-}
-
-std::shared_ptr<EffecterAuxiliaryNames>
-    Terminus::parseEffecterAuxiliaryNamesPDR(
-        const std::vector<uint8_t>& pdrData)
-{
-    struct pldm_platform_effecter_auxiliary_names_pdr pdr;
-    struct pldm_platform_effecter_auxiliary_name_set_iter iter;
-
-    int rc = decode_pldm_platform_effecter_auxiliary_names_pdr(
-        pdrData.data(), pdrData.size(), &pdr, &iter);
-    if (rc)
-    {
-        lg2::error("Failed to decode Effecter Auxiliary Names PDR, error {RC}",
-                   "RC", rc);
-        return nullptr;
-    }
-
-    std::vector<AuxiliaryNames> effecterAuxNames{};
-    char16_t alignedBuffer[PLDM_STR_UTF_16_MAX_LEN];
-
-    struct pldm_platform_effecter_auxiliary_name_set effecter;
-
-    foreach_pldm_platform_effecter_auxiliary_name_set(iter, effecter, rc)
-    {
-        AuxiliaryNames nameStrings{};
-        struct pldm_platform_effecter_auxiliary_name name;
-
-        foreach_pldm_platform_effecter_auxiliary_name(iter, effecter, name, rc)
-        {
-            std::string_view nameLanguageTag(
-                reinterpret_cast<const char*>(name.name_language_tag.ptr),
-                name.name_language_tag.length - 1);
-
-            size_t u16Chars = name.effecter_name.length / sizeof(char16_t);
-            if (u16Chars > 0)
-            {
-                u16Chars--;
-            }
-
-            if (u16Chars > PLDM_STR_UTF_16_MAX_LEN)
-            {
-                lg2::error("Effecter name too long.");
-                return nullptr;
-            }
-
-            std::memcpy(alignedBuffer, name.effecter_name.ptr,
-                        u16Chars * sizeof(char16_t));
-            auto nameString = pldm::utils::utf16BigEndianToUtf8(
-                std::u16string_view(alignedBuffer, u16Chars));
-            if (!nameString)
-            {
-                lg2::error(
-                    "Failed to convert effecter auxiliary name from UTF-16 to UTF-8, skipping this name.");
-                continue;
-            }
-            nameStrings.emplace_back(std::make_pair(
-                nameLanguageTag, pldm::utils::trimNameForDbus(*nameString)));
-        }
-
-        if (rc)
-        {
-            lg2::error("Failed to decode effecter auxiliary name, error {RC}",
-                       "RC", rc);
-            return nullptr;
-        }
-
-        effecterAuxNames.emplace_back(std::move(nameStrings));
-    }
-
-    if (rc)
-    {
-        lg2::error(
-            "Failed to iterate through effecter auxiliary names, error {RC}",
-            "RC", rc);
-        return nullptr;
-    }
-
-    return std::make_shared<EffecterAuxiliaryNames>(
-        pdr.effecter_id, pdr.effecter_count, std::move(effecterAuxNames));
 }
 
 std::shared_ptr<EntityAuxiliaryNames> Terminus::parseEntityAuxiliaryNamesPDR(
@@ -629,20 +469,6 @@ std::shared_ptr<pldm_numeric_sensor_value_pdr> Terminus::parseNumericSensorPDR(
     return parsedPdr;
 }
 
-std::shared_ptr<pldm_numeric_effecter_value_pdr>
-    Terminus::parseNumericEffecterPDR(const std::vector<uint8_t>& pdr)
-{
-    const uint8_t* ptr = pdr.data();
-    auto parsedPdr = std::make_shared<pldm_numeric_effecter_value_pdr>();
-    auto rc =
-        decode_numeric_effecter_pdr_data(ptr, pdr.size(), parsedPdr.get());
-    if (rc)
-    {
-        return nullptr;
-    }
-    return parsedPdr;
-}
-
 void Terminus::addNumericSensor(
     const std::shared_ptr<pldm_numeric_sensor_value_pdr> pdr)
 {
@@ -684,36 +510,6 @@ void Terminus::addNumericSensor(
     }
 
     addNextSensorFromPDRs();
-}
-
-void Terminus::addNumericEffecter(
-    const std::shared_ptr<pldm_numeric_effecter_value_pdr> pdr)
-{
-    if (!pdr)
-    {
-        lg2::error(
-            "Terminus ID {TID}: Skip adding Numeric Effecter - invalid pointer to PDR.",
-            "TID", tid);
-        addNextEffecterFromPDRs();
-        return;
-    }
-
-    std::string effecterName = getEffecterName(pdr->effecter_id);
-
-    try
-    {
-        auto effecter = std::make_shared<NumericEffecter>(
-            tid, pdr, effecterName, inventoryPath, terminusManager);
-        lg2::info("Created NumericEffecter {NAME}", "NAME", effecterName);
-        numericEffecters.emplace_back(effecter);
-    }
-    catch (const std::exception& e)
-    {
-        lg2::error("Failed to create NumericEffecter:{EFFECTERNAME}, {ERROR}.",
-                   "EFFECTERNAME", effecterName, "ERROR", e);
-    }
-
-    addNextEffecterFromPDRs();
 }
 
 std::shared_ptr<SensorAuxiliaryNames> Terminus::parseCompactNumericSensorNames(
@@ -1035,29 +831,6 @@ std::vector<std::string> Terminus::getSensorNames(const SensorID& sensorId)
     }
 
     return sensorNames;
-}
-
-std::string Terminus::getEffecterName(const EffecterID& effecterId)
-{
-    auto effecterAuxiliaryNames = getEffecterAuxiliaryNames(effecterId);
-    if (effecterAuxiliaryNames)
-    {
-        // A numeric effecter PDR describes one effecter, so only the first
-        // set of names applies
-        const auto& [id, effecterCount, nameMap] = *effecterAuxiliaryNames;
-        if (!nameMap.empty())
-        {
-            for (const auto& [languageTag, name] : nameMap.front())
-            {
-                if (languageTag == "en" && !name.empty())
-                {
-                    return std::format("{}_{}", terminusName, name);
-                }
-            }
-        }
-    }
-
-    return std::format("{}_Effecter_{}", terminusName, unsigned(effecterId));
 }
 
 } // namespace platform_mc
