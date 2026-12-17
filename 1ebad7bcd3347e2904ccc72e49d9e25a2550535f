@@ -17,6 +17,24 @@
       "parentUuid": "fc86c3db_d2cc1f50",
       "revId": "1ebad7bcd3347e2904ccc72e49d9e25a2550535f",
       "serverId": "adbd0a64-1f21-4d83-b585-671fe73cb6e4"
+    },
+    {
+      "unresolved": false,
+      "key": {
+        "uuid": "72b6b49d_e60183cf",
+        "filename": "pldmtool/pldm_platform_cmd.cpp",
+        "patchSetId": 9
+      },
+      "lineNbr": 2297,
+      "author": {
+        "id": 1003057
+      },
+      "writtenOn": "2026-12-17T07:28:41Z",
+      "side": 1,
+      "message": "Done",
+      "parentUuid": "b171c60f_23766bb7",
+      "revId": "1ebad7bcd3347e2904ccc72e49d9e25a2550535f",
+      "serverId": "adbd0a64-1f21-4d83-b585-671fe73cb6e4"
     }
   ]
 }
