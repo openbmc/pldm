@@ -18,6 +18,24 @@
       "serverId": "adbd0a64-1f21-4d83-b585-671fe73cb6e4"
     },
     {
+      "unresolved": false,
+      "key": {
+        "uuid": "08802366_ff92aada",
+        "filename": "platform-mc/state_set.hpp",
+        "patchSetId": 5
+      },
+      "lineNbr": 62,
+      "author": {
+        "id": 1002885
+      },
+      "writtenOn": "2026-12-17T06:48:31Z",
+      "side": 1,
+      "message": "Acknowledged, I have merged in the child patch in PS6.",
+      "parentUuid": "6f9a4296_87e9498d",
+      "revId": "cb0083d05bf1d6f460189e26aae6a797e2e71d41",
+      "serverId": "adbd0a64-1f21-4d83-b585-671fe73cb6e4"
+    },
+    {
       "unresolved": true,
       "key": {
         "uuid": "e999704a_91d7cadf",
@@ -31,6 +49,24 @@
       "writtenOn": "2026-12-16T12:08:48Z",
       "side": 1,
       "message": "Could we also check getEntityStateSets() when the terminus has no auxiliary name and is identified through its physical association? The existing terminusEntityWithoutAuxNamesTest could provide that scenario.",
+      "revId": "cb0083d05bf1d6f460189e26aae6a797e2e71d41",
+      "serverId": "adbd0a64-1f21-4d83-b585-671fe73cb6e4"
+    },
+    {
+      "unresolved": false,
+      "key": {
+        "uuid": "17192707_f4ebf4cc",
+        "filename": "platform-mc/test/terminus_test.cpp",
+        "patchSetId": 5
+      },
+      "lineNbr": 1383,
+      "author": {
+        "id": 1002885
+      },
+      "writtenOn": "2026-12-17T06:48:31Z",
+      "side": 1,
+      "message": "Sure, added the test in PS6.",
+      "parentUuid": "e999704a_91d7cadf",
       "revId": "cb0083d05bf1d6f460189e26aae6a797e2e71d41",
       "serverId": "adbd0a64-1f21-4d83-b585-671fe73cb6e4"
     }
