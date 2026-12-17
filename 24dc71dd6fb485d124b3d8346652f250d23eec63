@@ -18,6 +18,24 @@
       "serverId": "adbd0a64-1f21-4d83-b585-671fe73cb6e4"
     },
     {
+      "unresolved": false,
+      "key": {
+        "uuid": "870e606a_e98b45cf",
+        "filename": "/COMMIT_MSG",
+        "patchSetId": 16
+      },
+      "lineNbr": 32,
+      "author": {
+        "id": 1002885
+      },
+      "writtenOn": "2026-12-17T09:57:24Z",
+      "side": 1,
+      "message": "Thanks for the catching, adDed the \"After\" test log in PS18.",
+      "parentUuid": "2450f0cb_bd0dfe05",
+      "revId": "24dc71dd6fb485d124b3d8346652f250d23eec63",
+      "serverId": "adbd0a64-1f21-4d83-b585-671fe73cb6e4"
+    },
+    {
       "unresolved": true,
       "key": {
         "uuid": "0a2d6410_c3cc2c88",
@@ -31,6 +49,24 @@
       "writtenOn": "2026-12-16T10:25:59Z",
       "side": 1,
       "message": "nit: add empty line before each of these statements.",
+      "revId": "24dc71dd6fb485d124b3d8346652f250d23eec63",
+      "serverId": "adbd0a64-1f21-4d83-b585-671fe73cb6e4"
+    },
+    {
+      "unresolved": false,
+      "key": {
+        "uuid": "0703cca9_fa5376b8",
+        "filename": "pldmtool/pldm_platform_cmd.cpp",
+        "patchSetId": 16
+      },
+      "lineNbr": 1863,
+      "author": {
+        "id": 1002885
+      },
+      "writtenOn": "2026-12-17T09:57:24Z",
+      "side": 1,
+      "message": "Sure, lines added in PS18.",
+      "parentUuid": "0a2d6410_c3cc2c88",
       "revId": "24dc71dd6fb485d124b3d8346652f250d23eec63",
       "serverId": "adbd0a64-1f21-4d83-b585-671fe73cb6e4"
     }
