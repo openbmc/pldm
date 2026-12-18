@@ -14,6 +14,7 @@
 #include <map>
 #include <memory>
 #include <ranges>
+#include <span>
 
 #ifdef OEM_IBM
 #include "oem/ibm/oem_ibm_state_set.hpp"
@@ -1227,26 +1228,19 @@ class GetPDR : public CommandInterface
         output["dataLength"] = hdr->length;
     }
 
-    std::vector<uint8_t> printPossibleStates(uint8_t possibleStatesSize,
-                                             const bitfield8_t* states)
+    std::vector<uint8_t> printPossibleStates(std::span<const std::byte> states)
     {
-        uint8_t possibleStatesPos{};
-        std::vector<uint8_t> data{};
-        auto printStates = [&possibleStatesPos, &data](const bitfield8_t& val) {
-            std::stringstream pstates;
-            for (int i = 0; i < CHAR_BIT; i++)
+        std::vector<uint8_t> data;
+        for (size_t i = 0; i < states.size(); ++i)
+        {
+            for (int bit = 0; bit < CHAR_BIT; ++bit)
             {
-                if (val.byte & (1 << i))
+                if (std::to_integer<uint8_t>(states[i]) & (1 << bit))
                 {
-                    pstates << (possibleStatesPos * CHAR_BIT + i);
-                    data.push_back(
-                        static_cast<uint8_t>(std::stoi(pstates.str())));
-                    pstates.str("");
+                    data.push_back(static_cast<uint8_t>(i * CHAR_BIT + bit));
                 }
             }
-            possibleStatesPos++;
-        };
-        std::for_each(states, states + possibleStatesSize, printStates);
+        }
         return data;
     }
 
@@ -1279,8 +1273,8 @@ class GetPDR : public CommandInterface
                 ("possibleStates[" + std::to_string(compCount) + "]"),
                 getStateSetPossibleStateNames(
                     state->state_set_id,
-                    printPossibleStates(state->possible_states_size,
-                                        state->states)));
+                    printPossibleStates(std::as_bytes(std::span(
+                        state->states, state->possible_states_size)))));
 
             if (compCount)
             {
@@ -1511,48 +1505,75 @@ class GetPDR : public CommandInterface
         addRangeField(output, "ratedMin", rangeFormat, pdr->rated_min);
     }
 
-    void printStateEffecterPDR(const uint8_t* data, ordered_json& output)
+    bool printStateEffecterPDR(const uint8_t* data, size_t length,
+                               std::optional<uint16_t> terminusHandle,
+                               ordered_json& output)
     {
-        auto pdr = reinterpret_cast<const pldm_state_effecter_pdr*>(data);
-
-        output["PLDMTerminusHandle"] = pdr->terminus_handle;
-        output["effecterID"] = pdr->effecter_id;
-        output["entityType"] = getEntityName(pdr->entity_type);
-        output["entityInstanceNumber"] = pdr->entity_instance;
-        output["containerID"] = pdr->container_id;
-        output["effecterSemanticID"] = pdr->effecter_semantic_id;
-        output["effecterInit"] = effecterInit[pdr->effecter_init];
-        output["effecterDescriptionPDR"] =
-            (pdr->has_description_pdr ? true : false);
-        output["compositeEffecterCount"] =
-            unsigned(pdr->composite_effecter_count);
-
-        auto statesPtr = pdr->possible_states;
-        auto compEffCount = pdr->composite_effecter_count;
-
-        while (compEffCount--)
+        pldm_platform_state_effecter_pdr pdr{};
+        variable_field possibleStates{};
+        int rc = decode_pldm_platform_state_effecter_pdr(data, length, &pdr,
+                                                         &possibleStates);
+        if (rc)
         {
-            auto state =
-                reinterpret_cast<const state_effecter_possible_states*>(
-                    statesPtr);
-            output.emplace(("stateSetID[" + std::to_string(compEffCount) + "]"),
-                           getStateSetName(state->state_set_id));
-            output.emplace(
-                ("possibleStatesSize[" + std::to_string(compEffCount) + "]"),
-                state->possible_states_size);
-            output.emplace(
-                ("possibleStates[" + std::to_string(compEffCount) + "]"),
-                getStateSetPossibleStateNames(
-                    state->state_set_id,
-                    printPossibleStates(state->possible_states_size,
-                                        state->states)));
-
-            if (compEffCount)
-            {
-                statesPtr += sizeof(state_effecter_possible_states) +
-                             state->possible_states_size - 1;
-            }
+            std::cerr << "Failed to decode state effecter PDR, rc=" << rc
+                      << '\n';
+            return false;
         }
+        if (pdrTerminus && pdr.terminus_handle != terminusHandle)
+        {
+            return false;
+        }
+
+        if (pdr.effecter_init >= effecterInit.size())
+        {
+            std::cerr << "Invalid state effecter initialization value\n";
+            return false;
+        }
+
+        output["PLDMTerminusHandle"] = pdr.terminus_handle;
+        output["effecterID"] = pdr.effecter_id;
+        output["entityType"] = getEntityName(pdr.entity_type);
+        output["entityInstanceNumber"] = pdr.entity_instance_number;
+        output["containerID"] = pdr.container_id;
+        output["effecterSemanticID"] = pdr.effecter_semantic_id;
+        output["effecterInit"] = effecterInit[pdr.effecter_init];
+        output["effecterDescriptionPDR"] =
+            static_cast<bool>(pdr.effecter_description_pdr);
+        output["compositeEffecterCount"] =
+            unsigned(pdr.composite_effecter_count);
+
+        // Preserve the descending indices used by getPDR JSON consumers.
+        auto count = pdr.composite_effecter_count;
+        while (count--)
+        {
+            pldm_platform_state_effecter_possible_states states{};
+            variable_field bits{};
+            size_t entrySize = possibleStates.length;
+            rc = decode_pldm_platform_state_effecter_possible_states(
+                possibleStates.ptr, &entrySize, &states, &bits);
+            if (rc)
+            {
+                std::cerr
+                    << "Failed to decode state effecter possible states, rc="
+                    << rc << '\n';
+                return false;
+            }
+
+            auto index = "[" + std::to_string(count) + "]";
+            output["stateSetID" + index] = getStateSetName(states.state_set_id);
+            output["possibleStatesSize" + index] = states.possible_states_size;
+            output["possibleStates" + index] = getStateSetPossibleStateNames(
+                states.state_set_id, printPossibleStates(std::as_bytes(
+                                         std::span(bits.ptr, bits.length))));
+            possibleStates.ptr += entrySize;
+            possibleStates.length -= entrySize;
+        }
+        if (possibleStates.length != 0)
+        {
+            std::cerr << "Unexpected trailing state effecter data\n";
+            return false;
+        }
+        return true;
     }
 
     bool checkTerminusHandle(const uint8_t* data,
@@ -1585,16 +1606,6 @@ class GetPDR : public CommandInterface
                 reinterpret_cast<const pldm_numeric_effecter_value_pdr*>(data);
 
             if (numericEffecter->terminus_handle != terminusHandle)
-            {
-                return true;
-            }
-        }
-
-        else if (pdr->type == PLDM_STATE_EFFECTER_PDR)
-        {
-            auto stateEffecter =
-                reinterpret_cast<const pldm_state_effecter_pdr*>(data);
-            if (stateEffecter->terminus_handle != terminusHandle)
             {
                 return true;
             }
@@ -1973,10 +1984,10 @@ class GetPDR : public CommandInterface
         }
     }
 
-    void printPDRMsg(uint32_t& nextRecordHndl, const uint16_t respCnt,
-                     uint8_t* data, std::optional<uint16_t> terminusHandle)
+    void printPDRMsg(uint32_t& nextRecordHndl, size_t respCnt, uint8_t* data,
+                     std::optional<uint16_t> terminusHandle)
     {
-        if (data == nullptr)
+        if (data == nullptr || respCnt < sizeof(pldm_pdr_hdr))
         {
             std::cerr << "Failed to get PDR message" << std::endl;
             return;
@@ -1987,10 +1998,6 @@ class GetPDR : public CommandInterface
         output["responseCount"] = respCnt;
 
         struct pldm_pdr_hdr* pdr = (struct pldm_pdr_hdr*)data;
-        if (!pdr)
-        {
-            return;
-        }
 
         if (!pdrRecType.empty())
         {
@@ -2014,7 +2021,7 @@ class GetPDR : public CommandInterface
             }
         }
 
-        if (pdrTerminus.has_value())
+        if (pdrTerminus.has_value() && pdr->type != PLDM_STATE_EFFECTER_PDR)
         {
             if (checkTerminusHandle(data, terminusHandle))
             {
@@ -2045,7 +2052,11 @@ class GetPDR : public CommandInterface
                 printAuxNamePDR(data, output);
                 break;
             case PLDM_STATE_EFFECTER_PDR:
-                printStateEffecterPDR(data, output);
+                if (!printStateEffecterPDR(data, respCnt, terminusHandle,
+                                           output))
+                {
+                    return;
+                }
                 break;
             case PLDM_PDR_ENTITY_ASSOCIATION:
                 printPDREntityAssociation(data, output);
